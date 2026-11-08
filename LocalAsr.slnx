@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LocalAsr.Cli/LocalAsr.Cli.csproj" />
+    <Project Path="src/LocalAsr/LocalAsr.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LocalAsr.Tests/LocalAsr.Tests.csproj" />
+  </Folder>
+</Solution>
