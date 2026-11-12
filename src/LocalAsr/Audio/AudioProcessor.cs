@@ -103,11 +103,7 @@ public sealed class AudioProcessor : IAudioProcessor
     }
 
     private static float[] Resample(float[] mono, int sampleRate)
-    {
-        if (sampleRate == TargetSampleRate) return mono;
-        var signal = new DiscreteSignal(sampleRate, mono);
-        return Operation.Resample(signal, TargetSampleRate).Samples;
-    }
+        => Resampler.Resample(mono, sampleRate, TargetSampleRate);
 
     internal static float[] Normalize(float[] samples)
     {
@@ -119,6 +115,8 @@ public sealed class AudioProcessor : IAudioProcessor
         return samples;
     }
 
+    private readonly MelSpectrogramGenerator _melGenerator = new();
+
     public float[] GenerateMelSpectrogram(ReadOnlySpan<float> window)
-        => throw new NotImplementedException("Мел-спектрограма буде реалізована на фазі 6.");
+        => _melGenerator.Generate(window);
 }
