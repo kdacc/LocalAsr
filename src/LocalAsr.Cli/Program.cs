@@ -1,37 +1,44 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics;
+using LocalAsr.Audio;
+using LocalAsr.Inference;
+using LocalAsr.Models;
 using LocalAsr.Tokenization;
 
 var dir = args.Length > 0 ? args[0] : "models/whisper-small";
-var tok = new BpeTokenizer();
-await tok.LoadVocabularyAsync(dir);
+var wav = args.Length > 1 ? args[1] : "testdata/sample.wav";
 
-Console.WriteLine($"Словник: {tok.VocabSize} токенів; SOT={tok.StartOfTranscriptToken}, EOT={tok.EndOfTextToken}, " +
-                  $"transcribe={tok.TranscribeToken}, notimestamps={tok.NoTimestampsToken}, " +
-                  $"перший часовий токен={tok.TimestampBeginToken}");
-Console.WriteLine($"Мов: {tok.LanguageTokens.Count}; suppress: {tok.SuppressTokens.Count}; " +
-                  $"begin_suppress: {tok.BeginSuppressTokens.Count}");
-Console.WriteLine("Промпт uk (без міток): " + string.Join(", ", tok.GetInitialPromptTokens("uk", false)));
-Console.WriteLine("Промпт uk (з мітками): " + string.Join(", ", tok.GetInitialPromptTokens("uk", true)));
+var sw = Stopwatch.StartNew();
+using var session = await new ModelLoader().LoadAsync(dir);
+var tokenizer = new BpeTokenizer();
+await tokenizer.LoadVocabularyAsync(dir);
+var audio = new AudioProcessor();
+var engine = new TranscriptionEngine(session, tokenizer);
+Console.WriteLine($"Ініціалізація: {sw.ElapsedMilliseconds} мс");
 
-using var doc = JsonDocument.Parse(File.ReadAllText("testdata/reference_tokens.json"));
+var pcm = await audio.LoadAudioAsync(wav);
+if (pcm.Length > MelSpectrogramGenerator.WindowSamples)
+    pcm = pcm[..MelSpectrogramGenerator.WindowSamples];
+var mel = audio.GenerateMelSpectrogram(pcm);
 
-var ours = new Dictionary<string, int>
+var variants = new[]
 {
-    ["<|startoftranscript|>"] = tok.StartOfTranscriptToken,
-    ["<|endoftext|>"] = tok.EndOfTextToken,
-    ["<|transcribe|>"] = tok.TranscribeToken,
-    ["<|notimestamps|>"] = tok.NoTimestampsToken,
-    ["<|0.00|>"] = tok.TimestampBeginToken,
-    ["<|uk|>"] = tok.GetInitialPromptTokens("uk", false)[1],
-    ["<|en|>"] = tok.GetInitialPromptTokens("en", false)[1],
+    ("автовизначення мови", new TranscriptionOptions { AutoDetectLanguage = true }),
+    ("мова задана: uk", new TranscriptionOptions { AutoDetectLanguage = false, Language = "uk" })
 };
-foreach (var p in doc.RootElement.GetProperty("special").EnumerateObject())
-    Console.WriteLine($"{(ours[p.Name] == p.Value.GetInt32() ? "OK  " : "FAIL")} {p.Name}: ours={ours[p.Name]}, ref={p.Value.GetInt32()}");
 
-foreach (var c in doc.RootElement.GetProperty("cases").EnumerateArray())
+foreach (var (name, options) in variants)
 {
-    var text = c.GetProperty("text").GetString()!;
-    var ids = c.GetProperty("ids").EnumerateArray().Select(e => e.GetInt32()).ToList();
-    var decoded = tok.Decode(ids);
-    Console.WriteLine($"{(decoded == text ? "OK  " : "FAIL")} Decode ({ids.Count} токенів): «{decoded}»");
+    sw.Restart();
+    var result = await engine.RunInferenceAsync(mel, options);
+    var elapsed = sw.Elapsed.TotalSeconds;
+
+    var full = tokenizer.GetInitialPromptTokens(result.Language, false)
+        .Concat(result.Tokens).Append(tokenizer.EndOfTextToken);
+
+    Console.WriteLine();
+    Console.WriteLine($"=== {name} ===");
+    Console.WriteLine($"Мова: {result.Language}; токенів: {result.Tokens.Count}; " +
+                      $"впевненість: {result.Confidence:F3}; час: {elapsed:F1} с");
+    Console.WriteLine($"Текст: {tokenizer.Decode(result.Tokens).Trim()}");
+    Console.WriteLine($"Токени: [{string.Join(", ", full)}]");
 }
