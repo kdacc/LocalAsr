@@ -11,12 +11,15 @@ string? lang = args.SkipWhile(a => a != "--lang").Skip(1).FirstOrDefault();
 
 static string Format(TimeSpan t) => $"{(int)t.TotalMinutes:D2}:{t.Seconds:D2}.{t.Milliseconds / 10:D2}";
 
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
 try
 {
     using var transcriber = new OnnxTranscriber();
 
     var sw = Stopwatch.StartNew();
-    await transcriber.LoadModelAsync(modelDir);
+    await transcriber.LoadModelAsync(modelDir, cts.Token);
     Console.WriteLine($"Модель завантажено за {sw.Elapsed.TotalSeconds:F1} с");
 
     var options = new TranscriptionOptions
@@ -27,7 +30,7 @@ try
     };
 
     sw.Restart();
-    var result = await transcriber.TranscribeAsync(audioPath, options);
+    var result = await transcriber.TranscribeAsync(audioPath, options, cts.Token);
 
     Console.WriteLine($"Мова: {result.Language}; тривалість запису: {Format(result.Duration)}; " +
                       $"час розпізнавання: {sw.Elapsed.TotalSeconds:F1} с");
@@ -38,4 +41,8 @@ try
 catch (WhisperException ex)
 {
     Console.WriteLine($"{ex.GetType().Name} [{ex.ErrorCode}]: {ex.Message}");
+}
+catch (OperationCanceledException)
+{
+    Console.WriteLine("Операцію скасовано користувачем.");
 }

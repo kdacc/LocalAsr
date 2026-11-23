@@ -4,6 +4,7 @@ using NLayer;
 using NWaves.Audio;
 using NWaves.Operations;
 using NWaves.Signals;
+using Flake = CUETools.Codecs.FLAKE;
 
 namespace LocalAsr.Audio;
 
@@ -28,7 +29,7 @@ public sealed class AudioProcessor : IAudioProcessor
             {
                 ".wav" => DecodeWav(path),
                 ".mp3" => DecodeMp3(path, ct),
-                ".flac" => throw new UnsupportedFormatException("Формат FLAC ще не підтримується."),
+               ".flac" => DecodeFlac(path, ct),
                 _ => throw new UnsupportedFormatException($"Непідтримуваний формат файлу: «{extension}».")
             };
 
@@ -77,6 +78,40 @@ public sealed class AudioProcessor : IAudioProcessor
             for (int i = 0; i < read; i++) all.Add(buffer[i]);
         }
         return ConvertToPcm(all.ToArray(), mpeg.SampleRate, mpeg.Channels);
+    }
+
+    private float[] DecodeFlac(string path, CancellationToken ct)
+    {
+        const int blockSize = 16384;
+
+        using var stream = File.OpenRead(path);
+        var reader = new Flake.FlakeReader(path, stream);
+        try
+        {
+            var pcm = reader.PCM;
+            int channels = pcm.ChannelCount;
+            double scale = Math.Pow(2, pcm.BitsPerSample - 1);
+
+            var buffer = new Flake.AudioBuffer(pcm, blockSize);
+            var all = new List<float>();
+            int read;
+            while ((read = reader.Read(buffer, blockSize)) > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                var samples = buffer.Samples;
+                bool sampleMajor = samples.GetLength(1) == channels;
+                for (int i = 0; i < read; i++)
+                    for (int c = 0; c < channels; c++)
+                        all.Add((float)((sampleMajor ? samples[i, c] : samples[c, i]) / scale));
+            }
+
+            return ConvertToPcm(all.ToArray(), pcm.SampleRate, channels);
+        }
+        finally
+        {
+            reader.Close();
+        }
     }
 
     public float[] ConvertToPcm(float[] interleavedSamples, int sampleRate, int channels)
