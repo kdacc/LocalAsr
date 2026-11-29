@@ -1,15 +1,29 @@
 ﻿using System.Diagnostics;
+using System.Text;
 using LocalAsr;
 using LocalAsr.Exceptions;
 using LocalAsr.Models;
 
-var positional = args.Where(a => !a.StartsWith("--")).ToArray();
-var modelDir = positional.Length > 0 ? positional[0] : "models/whisper-small";
-var audioPath = positional.Length > 1 ? positional[1] : "testdata/sample.wav";
-bool timestamps = args.Contains("--timestamps");
-string? lang = args.SkipWhile(a => a != "--lang").Skip(1).FirstOrDefault();
+Console.OutputEncoding = Encoding.UTF8;
 
-static string Format(TimeSpan t) => $"{(int)t.TotalMinutes:D2}:{t.Seconds:D2}.{t.Milliseconds / 10:D2}";
+static string? Arg(string[] args, string name)
+{
+    int i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+
+static string Fmt(TimeSpan t) => t.ToString(@"hh\:mm\:ss\.ff");
+
+var modelDir = Arg(args, "--model");
+var audioPath = Arg(args, "--audio");
+var language = Arg(args, "--language");
+bool timestamps = args.Contains("--timestamps");
+
+if (modelDir is null || audioPath is null)
+{
+    Console.WriteLine("Використання: LocalAsr.Cli --model <каталог моделі> --audio <аудіофайл> [--language uk] [--timestamps]");
+    return 1;
+}
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -17,32 +31,60 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 try
 {
     using var transcriber = new OnnxTranscriber();
+    var total = Stopwatch.StartNew();
 
+    Console.Write("> Завантаження моделі... ");
     var sw = Stopwatch.StartNew();
     await transcriber.LoadModelAsync(modelDir, cts.Token);
-    Console.WriteLine($"Модель завантажено за {sw.Elapsed.TotalSeconds:F1} с");
+    Console.WriteLine($"done ({sw.Elapsed.TotalSeconds:F1}s)");
 
+    Console.WriteLine("> Транскрибація...");
     var options = new TranscriptionOptions
     {
         ReturnTimestamps = timestamps,
-        AutoDetectLanguage = lang is null,
-        Language = lang
+        AutoDetectLanguage = language is null,
+        Language = language
     };
-
-    sw.Restart();
     var result = await transcriber.TranscribeAsync(audioPath, options, cts.Token);
 
-    Console.WriteLine($"Мова: {result.Language}; тривалість запису: {Format(result.Duration)}; " +
-                      $"час розпізнавання: {sw.Elapsed.TotalSeconds:F1} с");
-    Console.WriteLine($"Текст: {result.Text}");
-    foreach (var s in result.Segments)
-        Console.WriteLine($"  [{Format(s.StartTime)} --> {Format(s.EndTime)}] ({s.Confidence:F2}) {s.Text}");
+    Console.WriteLine();
+    if (timestamps)
+    {
+        Console.WriteLine("====== Сегменти ======");
+        foreach (var s in result.Segments)
+        {
+            Console.WriteLine($"[{Fmt(s.StartTime)} → {Fmt(s.EndTime)}]");
+            Console.WriteLine(s.Text);
+            Console.WriteLine();
+        }
+        Console.WriteLine($"Сегментів: {result.Segments.Count} | Час виконання: {total.Elapsed.TotalSeconds:F1}s");
+    }
+    else
+    {
+        Console.WriteLine("====== Результат ======");
+        Console.WriteLine(result.Text);
+        Console.WriteLine();
+        Console.WriteLine("====== Готово ======");
+        Console.WriteLine($"Час виконання: {total.Elapsed.TotalSeconds:F1}s | Мова: {result.Language} | Тривалість запису: {Fmt(result.Duration)}");
+    }
+    return 0;
 }
 catch (WhisperException ex)
 {
-    Console.WriteLine($"{ex.GetType().Name} [{ex.ErrorCode}]: {ex.Message}");
+    Console.WriteLine($"[ERROR] {ex.GetType().Name} (code: {(int)ex.ErrorCode})");
+    Console.WriteLine(ex.Message);
+    Console.WriteLine("Завершення роботи з кодом 1.");
+    return 1;
+}
+catch (ArgumentException ex)
+{
+    Console.WriteLine($"[ERROR] {ex.GetType().Name}");
+    Console.WriteLine(ex.Message);
+    Console.WriteLine("Завершення роботи з кодом 1.");
+    return 1;
 }
 catch (OperationCanceledException)
 {
     Console.WriteLine("Операцію скасовано користувачем.");
+    return 130;
 }

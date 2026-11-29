@@ -12,11 +12,14 @@ public class TranscriberBehaviorTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => transcriber.TranscribeAsync("any.wav"));
     }
 
-    [Fact]
-    public async Task Transcribe_MaxTokensOutOfRange_Throws()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(449)]
+    public async Task Transcribe_MaxTokensOutOfRange_Throws(int maxTokens)
     {
         using var transcriber = new OnnxTranscriber();
-        var options = new TranscriptionOptions { MaxTokens = 0 };
+        var options = new TranscriptionOptions { MaxTokens = maxTokens };
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => transcriber.TranscribeAsync("any.wav", options));
     }
@@ -58,5 +61,15 @@ public class TranscriberBehaviorTests
         Assert.False(options.ReturnTimestamps);
         Assert.Null(options.Language);
         Assert.Equal(224, options.MaxTokens);
+    }
+    
+    [Fact]
+    public async Task Transcribe_NoLanguageWhenAutoDetectOff_Throws()
+    {
+        using var transcriber = new OnnxTranscriber();
+        var options = new TranscriptionOptions { AutoDetectLanguage = false };
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(
+            () => transcriber.TranscribeAsync("any.wav", options));
     }
 }

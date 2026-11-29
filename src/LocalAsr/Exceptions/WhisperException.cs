@@ -2,11 +2,11 @@ namespace LocalAsr.Exceptions;
 
 public enum WhisperErrorCode
 {
-    Unknown = 0,
-    FileNotFound = 1,
-    InvalidModel = 2,
-    UnsupportedFormat = 3,
-    InferenceFailed = 4
+    Unknown = 1000,
+    FileNotFound = 1001,
+    InvalidModel = 1002,
+    UnsupportedFormat = 1003,
+    InferenceFailed = 1004
 }
 
 public class WhisperException : Exception

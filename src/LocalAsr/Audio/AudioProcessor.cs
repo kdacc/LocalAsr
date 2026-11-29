@@ -30,7 +30,7 @@ public sealed class AudioProcessor : IAudioProcessor
                 ".wav" => DecodeWav(path),
                 ".mp3" => DecodeMp3(path, ct),
                ".flac" => DecodeFlac(path, ct),
-                _ => throw new UnsupportedFormatException($"Непідтримуваний формат файлу: «{extension}».")
+                _ => throw new UnsupportedFormatException($"Формат '{extension}' не підтримується. Підтримуються: WAV, MP3, FLAC.")
             };
 
             if (pcm.Length == 0)

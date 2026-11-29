@@ -38,6 +38,28 @@ public class IntegrationTests
     }
 
     [SkippableFact]
+    public void Tokenizer_UnknownLanguage_ThrowsArgumentException()
+    {
+        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+
+        Assert.Throws<ArgumentException>(
+            () => _fixture.Tokenizer!.GetInitialPromptTokens("xx", false));
+    }
+
+    [SkippableFact]
+    public void Tokenizer_PromptTokens_MatchWhisperSpecification()
+    {
+        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        var tokenizer = _fixture.Tokenizer!;
+
+        Assert.Equal(new[] { 50258, 50280, 50359, 50363 },
+            tokenizer.GetInitialPromptTokens("uk", false));
+
+        Assert.Equal(new[] { 50258, 50280, 50359 },
+            tokenizer.GetInitialPromptTokens("<|uk|>", true));
+    }
+
+    [SkippableFact]
     public async Task Transcribe_WavAndFlac_GiveSameText()
     {
         var wav = RequireSample("sample.wav");
