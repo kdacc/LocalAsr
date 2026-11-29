@@ -1,0 +1,41 @@
+using LocalAsr.Audio;
+using LocalAsr.Inference;
+using LocalAsr.Tests.Helpers;
+using LocalAsr.Tokenization;
+
+namespace LocalAsr.Tests;
+
+public sealed class ModelFixture : IAsyncLifetime
+{
+    public bool Available { get; private set; }
+    public OnnxTranscriber? Transcriber { get; private set; }
+    public OnnxInferenceSession? Session { get; private set; }
+    public BpeTokenizer? Tokenizer { get; private set; }
+    public TranscriptionEngine? Engine { get; private set; }
+    public AudioProcessor Audio { get; } = new();
+
+    public async Task InitializeAsync()
+    {
+        var dir = TestPaths.ModelDirectory;
+        Available = File.Exists(Path.Combine(dir, "decoder_model.onnx"));
+        if (!Available) return;
+
+        Transcriber = new OnnxTranscriber();
+        await Transcriber.LoadModelAsync(dir);
+
+        Session = await new ModelLoader().LoadAsync(dir);
+        Tokenizer = new BpeTokenizer();
+        await Tokenizer.LoadVocabularyAsync(dir);
+        Engine = new TranscriptionEngine(Session, Tokenizer);
+    }
+
+    public Task DisposeAsync()
+    {
+        Transcriber?.Dispose();
+        Session?.Dispose();
+        return Task.CompletedTask;
+    }
+}
+
+[CollectionDefinition("Model")]
+public class ModelCollection : ICollectionFixture<ModelFixture> { }

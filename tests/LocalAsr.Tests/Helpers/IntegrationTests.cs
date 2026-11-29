@@ -1,0 +1,144 @@
+using System.Text.Json;
+using LocalAsr.Models;
+using LocalAsr.Tests.Helpers;
+
+namespace LocalAsr.Tests;
+
+[Collection("Model")]
+[Trait("Category", "Integration")]
+public class IntegrationTests
+{
+    private static readonly int[] ReferenceTokens =
+        { 502, 11, 568, 11, 805, 11, 1017, 11, 23895, 982, 2637, 3422, 435, 8045, 859 };
+
+    private readonly ModelFixture _fixture;
+
+    public IntegrationTests(ModelFixture fixture) => _fixture = fixture;
+
+    private string RequireSample(string fileName = "sample.wav")
+    {
+        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        var path = TestPaths.TestData(fileName);
+        Skip.IfNot(File.Exists(path), $"Немає testdata/{fileName}");
+        return path;
+    }
+
+    [SkippableFact]
+    public async Task Transcribe_SampleWav_ReturnsUkrainianText()
+    {
+        var path = RequireSample();
+
+        var result = await _fixture.Transcriber!.TranscribeAsync(path);
+
+        Assert.Equal("uk", result.Language);
+        Assert.Contains("Київ", result.Text);
+        Assert.InRange(result.Duration.TotalSeconds, 6.05, 6.15);
+        var segment = Assert.Single(result.Segments);
+        Assert.InRange(segment.Confidence, 0.01, 1.0);
+    }
+
+    [SkippableFact]
+    public async Task Transcribe_WavAndFlac_GiveSameText()
+    {
+        var wav = RequireSample("sample.wav");
+        var flac = RequireSample("sample.flac");
+
+        var a = await _fixture.Transcriber!.TranscribeAsync(wav);
+        var b = await _fixture.Transcriber!.TranscribeAsync(flac);
+
+        Assert.Equal(a.Text, b.Text);
+    }
+
+    [SkippableFact]
+    public async Task Transcribe_FixedLanguage_MatchesAutoDetection()
+    {
+        var path = RequireSample();
+
+        var auto = await _fixture.Transcriber!.TranscribeAsync(path);
+        var fixedLanguage = await _fixture.Transcriber!.TranscribeAsync(path,
+            new TranscriptionOptions { AutoDetectLanguage = false, Language = "uk" });
+
+        Assert.Equal(auto.Text, fixedLanguage.Text);
+    }
+
+    [SkippableFact]
+    public async Task Transcribe_WithTimestamps_SegmentsAreOrderedAndInsideRecording()
+    {
+        var path = RequireSample();
+
+        var result = await _fixture.Transcriber!.TranscribeAsync(path,
+            new TranscriptionOptions { ReturnTimestamps = true });
+
+        Assert.NotEmpty(result.Segments);
+        TimeSpan previousEnd = TimeSpan.Zero;
+        foreach (var segment in result.Segments)
+        {
+            Assert.True(segment.StartTime <= segment.EndTime);
+            Assert.True(segment.StartTime >= previousEnd);
+            Assert.True(segment.EndTime <= result.Duration + TimeSpan.FromSeconds(0.1));
+            previousEnd = segment.EndTime;
+        }
+    }
+
+    [SkippableFact]
+    public async Task Transcribe_CancelledToken_ThrowsOperationCanceled()
+    {
+        var path = RequireSample();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _fixture.Transcriber!.TranscribeAsync(path, cancellationToken: cts.Token));
+    }
+
+    [SkippableFact]
+    public async Task Engine_Tokens_MatchHuggingFaceReference()
+    {
+        var path = RequireSample();
+        var pcm = await _fixture.Audio.LoadAudioAsync(path);
+        var mel = _fixture.Audio.GenerateMelSpectrogram(pcm);
+
+        var window = await _fixture.Engine!.RunInferenceAsync(mel,
+            new TranscriptionOptions { AutoDetectLanguage = false, Language = "uk" });
+
+        Assert.Equal(ReferenceTokens, window.Tokens);
+    }
+
+    [SkippableFact]
+    public void Tokenizer_SpecialTokens_MatchReference()
+    {
+        var path = RequireSample("reference_tokens.json");
+        var tokenizer = _fixture.Tokenizer!;
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        var special = doc.RootElement.GetProperty("special");
+
+        Assert.Equal(special.GetProperty("<|startoftranscript|>").GetInt32(), tokenizer.StartOfTranscriptToken);
+        Assert.Equal(special.GetProperty("<|endoftext|>").GetInt32(), tokenizer.EndOfTextToken);
+        Assert.Equal(special.GetProperty("<|transcribe|>").GetInt32(), tokenizer.TranscribeToken);
+        Assert.Equal(special.GetProperty("<|notimestamps|>").GetInt32(), tokenizer.NoTimestampsToken);
+        Assert.Equal(special.GetProperty("<|0.00|>").GetInt32(), tokenizer.TimestampBeginToken);
+        Assert.Equal(special.GetProperty("<|uk|>").GetInt32(), tokenizer.GetInitialPromptTokens("uk", false)[1]);
+    }
+
+    [SkippableFact]
+    public void Tokenizer_Decode_RestoresTextIncludingMultiByteCharacters()
+    {
+        var path = RequireSample("reference_tokens.json");
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+
+        foreach (var testCase in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            var ids = testCase.GetProperty("ids").EnumerateArray().Select(e => e.GetInt32()).ToList();
+
+            Assert.Equal(testCase.GetProperty("text").GetString(), _fixture.Tokenizer!.Decode(ids));
+        }
+    }
+
+    [SkippableFact]
+    public void Tokenizer_UnknownLanguage_Throws()
+    {
+        Skip.IfNot(_fixture.Available, "Модель не знайдено");
+
+        Assert.Throws<ArgumentException>(() => _fixture.Tokenizer!.GetInitialPromptTokens("xx", false));
+    }
+}

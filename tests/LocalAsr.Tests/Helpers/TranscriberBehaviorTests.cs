@@ -1,0 +1,62 @@
+using LocalAsr.Models;
+
+namespace LocalAsr.Tests;
+
+public class TranscriberBehaviorTests
+{
+    [Fact]
+    public async Task Transcribe_BeforeLoadModel_ThrowsInvalidOperation()
+    {
+        using var transcriber = new OnnxTranscriber();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => transcriber.TranscribeAsync("any.wav"));
+    }
+
+    [Fact]
+    public async Task Transcribe_MaxTokensOutOfRange_Throws()
+    {
+        using var transcriber = new OnnxTranscriber();
+        var options = new TranscriptionOptions { MaxTokens = 0 };
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => transcriber.TranscribeAsync("any.wav", options));
+    }
+
+    [Fact]
+    public async Task Transcribe_NoLanguageAndNoAutoDetect_Throws()
+    {
+        using var transcriber = new OnnxTranscriber();
+        var options = new TranscriptionOptions { AutoDetectLanguage = false, Language = null };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => transcriber.TranscribeAsync("any.wav", options));
+    }
+
+    [Fact]
+    public async Task AfterDispose_MethodsThrowObjectDisposed()
+    {
+        var transcriber = new OnnxTranscriber();
+        transcriber.Dispose();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => transcriber.LoadModelAsync("models/x"));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => transcriber.TranscribeAsync("any.wav"));
+    }
+
+    [Fact]
+    public void Dispose_CalledTwice_DoesNotThrow()
+    {
+        var transcriber = new OnnxTranscriber();
+
+        transcriber.Dispose();
+        transcriber.Dispose();
+    }
+
+    [Fact]
+    public void DefaultOptions_MatchSpecification()
+    {
+        var options = new TranscriptionOptions();
+
+        Assert.True(options.AutoDetectLanguage);
+        Assert.False(options.ReturnTimestamps);
+        Assert.Null(options.Language);
+        Assert.Equal(224, options.MaxTokens);
+    }
+}

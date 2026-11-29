@@ -4,6 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <PackageId>LocalAsr</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Diana Khmeliuk</Authors>
+    <Description>Cross-platform .NET library for local offline speech-to-text using OpenAI Whisper models in ONNX format (ONNX Runtime). Supports WAV, MP3, FLAC, timestamps and automatic language detection.</Description>
+    <PackageTags>whisper;asr;speech-to-text;transcription;onnx;onnxruntime</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/kdacc/LocalAsr</RepositoryUrl>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,6 +22,14 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.1" />
     <PackageReference Include="NLayer" Version="3.0.1" />
     <PackageReference Include="NWaves" Version="0.9.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LocalAsr.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

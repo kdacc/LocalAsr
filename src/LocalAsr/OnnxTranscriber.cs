@@ -53,14 +53,16 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
         TranscriptionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
-        var engine = _engine ?? throw new InvalidOperationException(
-            "Модель не завантажено. Спочатку викличте LoadModelAsync().");
+        ArgumentException.ThrowIfNullOrWhiteSpace(audioFilePath);
 
         options ??= new TranscriptionOptions();
         if (options.MaxTokens < 1 || options.MaxTokens > MaxContext)
             throw new ArgumentOutOfRangeException(nameof(options), $"MaxTokens має бути в межах 1..{MaxContext}.");
         if (!options.AutoDetectLanguage && string.IsNullOrWhiteSpace(options.Language))
             throw new ArgumentException("Мову не задано, а автовизначення вимкнено.", nameof(options));
+
+        var engine = _engine ?? throw new InvalidOperationException(
+            "Модель не завантажено. Спочатку викличте LoadModelAsync().");
 
         var pcm = await _audioProcessor.LoadAudioAsync(audioFilePath, cancellationToken);
         const double sampleRate = MelSpectrogramGenerator.SampleRate;
