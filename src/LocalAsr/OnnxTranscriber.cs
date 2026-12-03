@@ -6,6 +6,11 @@ using LocalAsr.Tokenization;
 
 namespace LocalAsr;
 
+/// <summary>
+/// Головний клас бібліотеки (фасад): завантажує модель Whisper у форматі ONNX і виконує
+/// локальну транскрибацію аудіофайлів WAV, MP3 та FLAC. Потребує виклику <c>Dispose()</c>
+/// для звільнення ресурсів ONNX Runtime.
+/// </summary>
 public sealed class OnnxTranscriber : IOnnxTranscriber
 {
     private const int MaxContext = 448;
@@ -19,15 +24,17 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
     private TranscriptionEngine? _engine;
     private bool _disposed;
 
+    /// <summary>Створює екземпляр зі стандартними реалізаціями внутрішніх модулів.</summary>
     public OnnxTranscriber() : this(new ModelLoader(), new AudioProcessor(), new BpeTokenizer()) { }
 
-    public OnnxTranscriber(IModelLoader modelLoader, IAudioProcessor audioProcessor, ITokenizer tokenizer)
+    internal OnnxTranscriber(IModelLoader modelLoader, IAudioProcessor audioProcessor, ITokenizer tokenizer)
     {
         _modelLoader = modelLoader ?? throw new ArgumentNullException(nameof(modelLoader));
         _audioProcessor = audioProcessor ?? throw new ArgumentNullException(nameof(audioProcessor));
         _tokenizer = tokenizer ?? throw new ArgumentNullException(nameof(tokenizer));
     }
 
+    /// <inheritdoc />
     public async Task LoadModelAsync(string modelDirectory, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
@@ -49,6 +56,7 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
         _engine = new TranscriptionEngine(session, _tokenizer);
     }
 
+    /// <inheritdoc />
     public async Task<TranscriptionResult> TranscribeAsync(string audioFilePath,
         TranscriptionOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -111,6 +119,10 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
+    /// <summary>
+    /// Звільняє ресурси ONNX Runtime. Повторний виклик безпечний; після нього інші методи
+    /// кидають <see cref="ObjectDisposedException"/>.
+    /// </summary>
     public void Dispose()
     {
         if (_disposed) return;

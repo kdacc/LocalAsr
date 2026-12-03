@@ -1,6 +1,6 @@
 namespace LocalAsr.Abstractions;
 
-public interface ITokenizer
+internal interface ITokenizer
 {
     Task LoadVocabularyAsync(string modelDirectory, CancellationToken cancellationToken = default);
 

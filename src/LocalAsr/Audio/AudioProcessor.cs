@@ -8,7 +8,7 @@ using Flake = CUETools.Codecs.FLAKE;
 
 namespace LocalAsr.Audio;
 
-public sealed class AudioProcessor : IAudioProcessor
+internal sealed class AudioProcessor : IAudioProcessor
 {
     public const int TargetSampleRate = 16000;
 

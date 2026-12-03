@@ -2,7 +2,7 @@ using LocalAsr.Inference;
 
 namespace LocalAsr.Abstractions;
 
-public interface IModelLoader
+internal interface IModelLoader
 {
     void Validate(string modelDirectory);
 

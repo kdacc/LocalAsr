@@ -1,6 +1,6 @@
 namespace LocalAsr.Abstractions;
 
-public interface IAudioProcessor
+internal interface IAudioProcessor
 {
     Task<float[]> LoadAudioAsync(string filePath, CancellationToken cancellationToken = default);
 

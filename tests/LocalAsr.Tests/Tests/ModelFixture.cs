@@ -9,10 +9,10 @@ public sealed class ModelFixture : IAsyncLifetime
 {
     public bool Available { get; private set; }
     public OnnxTranscriber? Transcriber { get; private set; }
-    public OnnxInferenceSession? Session { get; private set; }
-    public BpeTokenizer? Tokenizer { get; private set; }
-    public TranscriptionEngine? Engine { get; private set; }
-    public AudioProcessor Audio { get; } = new();
+    internal  OnnxInferenceSession? Session { get; private set; }
+    internal  BpeTokenizer? Tokenizer { get; private set; }
+    internal  TranscriptionEngine? Engine { get; private set; }
+    internal  AudioProcessor Audio { get; } = new();
 
     public async Task InitializeAsync()
     {

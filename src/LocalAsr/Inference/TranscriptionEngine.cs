@@ -3,9 +3,9 @@ using LocalAsr.Models;
 
 namespace LocalAsr.Inference;
 
-public sealed record WindowResult(string Language, IReadOnlyList<int> Tokens, IReadOnlyList<double> Probabilities);
+internal sealed record WindowResult(string Language, IReadOnlyList<int> Tokens, IReadOnlyList<double> Probabilities);
 
-public sealed class TranscriptionEngine
+internal sealed class TranscriptionEngine
 {
     private const int MaxContext = 448;
     private const int MaxInitialTimestampIndex = 50;

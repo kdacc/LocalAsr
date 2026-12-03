@@ -4,7 +4,7 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace LocalAsr.Inference;
 
-public sealed class ModelLoader : IModelLoader
+internal sealed class ModelLoader : IModelLoader
 {
     private const string EncoderFile = "encoder_model.onnx";
     private const string DecoderFile = "decoder_model.onnx";

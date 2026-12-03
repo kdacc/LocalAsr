@@ -4,7 +4,7 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 
 namespace LocalAsr.Inference;
 
-public sealed class OnnxInferenceSession : IDisposable
+internal sealed class OnnxInferenceSession : IDisposable
 {
     public const int MelBins = 80;
     public const int MelFrames = 3000;

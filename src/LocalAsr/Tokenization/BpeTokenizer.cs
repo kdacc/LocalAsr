@@ -5,7 +5,7 @@ using LocalAsr.Exceptions;
 
 namespace LocalAsr.Tokenization;
 
-public sealed class BpeTokenizer : ITokenizer
+internal sealed class BpeTokenizer : ITokenizer
 {
     private byte[]?[] _tokenBytes = Array.Empty<byte[]?>();
     private readonly Dictionary<string, int> _specialTokenIds = new();

@@ -1,6 +1,6 @@
 namespace LocalAsr.Audio;
 
-public sealed class MelSpectrogramGenerator
+internal sealed class MelSpectrogramGenerator
 {
     public const int SampleRate = 16000;
     public const int NFft = 400;
