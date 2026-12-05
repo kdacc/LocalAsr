@@ -91,6 +91,6 @@ public class AudioProcessorTests : IDisposable
 
         var pcm = await _processor.LoadAudioAsync(mp3);
 
-        Assert.InRange(pcm.Length / 16000.0, 6.0, 6.3);
+        Assert.InRange(pcm.Length / 16000.0, 9.9, 10.3);
     }
 }

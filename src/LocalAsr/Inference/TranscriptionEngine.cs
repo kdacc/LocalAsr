@@ -184,7 +184,7 @@ internal sealed class TranscriptionEngine
             if (_tokenizer.IsTimestamp(token))
             {
                 double time = Math.Min(_tokenizer.TimestampToSeconds(token), windowDuration);
-                if (textTokens.Count == 0) start = time; 
+                if (textTokens.Count == 0) start = time;
                 else Emit(time);
             }
             else

@@ -9,7 +9,7 @@ namespace LocalAsr.Tests;
 public class IntegrationTests
 {
     private static readonly int[] ReferenceTokens =
-        { 502, 11, 568, 11, 805, 11, 1017, 11, 23895, 982, 2637, 3422, 435, 8045, 859 };
+        { 18977, 2739, 10450, 1827, 740, 5693, 10793, 919, 2344, 32738, 1827, 7853, 3323, 3493, 3605, 30816, 13, 9456, 1635, 50161, 1285, 8008, 1635, 50161, 13, 3422, 16651, 2833, 4203, 9718, 2342, 1784, 5435, 44123, 18425, 16651, 12857, 11, 46647, 5435, 44123, 713, 461, 5150, 11, 4396, 17560, 1675, 13 };
 
     private readonly ModelFixture _fixture;
 
@@ -31,8 +31,8 @@ public class IntegrationTests
         var result = await _fixture.Transcriber!.TranscribeAsync(path);
 
         Assert.Equal("uk", result.Language);
-        Assert.Contains("Київ", result.Text);
-        Assert.InRange(result.Duration.TotalSeconds, 6.05, 6.15);
+        Assert.Contains("Микита", result.Text);
+        Assert.InRange(result.Duration.TotalSeconds, 9.95, 10.05);
         var segment = Assert.Single(result.Segments);
         Assert.InRange(segment.Confidence, 0.01, 1.0);
     }

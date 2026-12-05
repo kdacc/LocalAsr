@@ -23,7 +23,7 @@ public sealed class TranscriptionOptions
 
     /// <summary>
     /// Максимальна кількість токенів, що генеруються для одного 30-секундного вікна
-    /// (1..448). За замовчуванням 224.
+    /// (1..448). За замовчуванням 440.
     /// </summary>
-    public int MaxTokens { get; init; } = 224;
+    public int MaxTokens { get; init; } = 440;
 }

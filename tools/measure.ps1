@@ -23,7 +23,7 @@ function Measure-Run($model, $audio) {
 
 $results = @()
 foreach ($model in "models\whisper-small", "models\whisper-medium") {
-    foreach ($audio in "testdata\sample.wav", "testdata\long2.wav", "testdata\long60.wav") {
+    foreach ($audio in "testdata\audio\audio-1.mp3", "testdata\audio\audio-4.mp3", "testdata\audio\long-audio.mp3") {
         for ($i = 1; $i -le 2; $i++) {
             $results += Measure-Run $model $audio
         }

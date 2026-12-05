@@ -16,6 +16,12 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
     private const int MaxContext = 448;
     private const int MinTailSamples = MelSpectrogramGenerator.SampleRate / 2;
 
+    // Якщо розпізнане мовлення закінчилось раніше кінця вікна щонайменше на стільки секунд,
+    // наступне вікно починається з цього місця, а не через 30 с.
+    private const double MinGapSeconds = 1.0;
+    // Захист від надто малих кроків: менший зсув не застосовується.
+    private const double MinAdvanceSeconds = 5.0;
+
     private readonly IModelLoader _modelLoader;
     private readonly IAudioProcessor _audioProcessor;
     private readonly ITokenizer _tokenizer;
@@ -77,9 +83,20 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
 
         var segments = new List<TranscriptionSegment>();
         string language = options.Language ?? string.Empty;
-        var windowOptions = options;
 
-        for (int offset = 0; offset < pcm.Length; offset += MelSpectrogramGenerator.WindowSamples)
+        // Завжди декодуємо з мітками часу (незалежно від options.ReturnTimestamps): так модель
+        // не пропускає фрагменти довгого мовлення, а остання мітка показує, де закінчилось
+        // розпізнане мовлення вікна.
+        var windowOptions = new TranscriptionOptions
+        {
+            Language = options.Language,
+            AutoDetectLanguage = options.AutoDetectLanguage,
+            ReturnTimestamps = true,
+            MaxTokens = options.MaxTokens
+        };
+
+        int offset = 0;
+        while (offset < pcm.Length)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -99,13 +116,31 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
                 {
                     Language = language,
                     AutoDetectLanguage = false,
-                    ReturnTimestamps = options.ReturnTimestamps,
+                    ReturnTimestamps = true,
                     MaxTokens = options.MaxTokens
                 };
             }
 
-            segments.AddRange(engine.BuildSegments(result, offset / sampleRate, length / sampleRate,
-                options.ReturnTimestamps));
+            double windowStart = offset / sampleRate;
+            double windowLength = length / sampleRate;
+            var windowSegments = engine.BuildSegments(result, windowStart, windowLength, true);
+
+            // Крок до наступного вікна: за замовчуванням усе вікно (30 с); якщо мовлення
+            // закінчилось раніше — до кінця останнього сегмента, щоб не губити хвіст вікна.
+            int advance = length;
+            if (length == MelSpectrogramGenerator.WindowSamples && windowSegments.Count > 0)
+            {
+                double speechEnd = windowSegments[windowSegments.Count - 1].EndTime.TotalSeconds - windowStart;
+                if (windowLength - speechEnd >= MinGapSeconds && speechEnd >= MinAdvanceSeconds)
+                    advance = (int)(speechEnd * sampleRate);
+            }
+
+            if (options.ReturnTimestamps)
+                segments.AddRange(windowSegments);
+            else if (windowSegments.Count > 0)
+                segments.Add(MergeWindow(windowSegments, windowStart, (offset + advance) / sampleRate));
+
+            offset += advance;
         }
 
         return new TranscriptionResult
@@ -116,6 +151,15 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
             Duration = TimeSpan.FromSeconds(pcm.Length / sampleRate)
         };
     }
+
+    private static TranscriptionSegment MergeWindow(IReadOnlyList<TranscriptionSegment> parts,
+        double start, double end) => new()
+    {
+        Text = string.Join(" ", parts.Select(p => p.Text)),
+        StartTime = TimeSpan.FromSeconds(start),
+        EndTime = TimeSpan.FromSeconds(end),
+        Confidence = parts.Average(p => p.Confidence)
+    };
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 

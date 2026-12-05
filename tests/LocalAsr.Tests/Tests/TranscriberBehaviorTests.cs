@@ -60,7 +60,7 @@ public class TranscriberBehaviorTests
         Assert.True(options.AutoDetectLanguage);
         Assert.False(options.ReturnTimestamps);
         Assert.Null(options.Language);
-        Assert.Equal(224, options.MaxTokens);
+        Assert.Equal(440, options.MaxTokens);
     }
     
     [Fact]
