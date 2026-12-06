@@ -482,5 +482,16 @@ $RECYCLE.BIN/
 *.swp
 .venv/
 models/
-testdata/
 artifacts/
+coverage-report/
+coverage/
+err.txt
+out.txt
+
+# testdata: у репозиторій потрапляють лише короткий зразок і еталонні файли для тестів;
+# власні записи (audio/, ref/, out/) та результати вимірювань лишаються локально.
+testdata/*
+!testdata/sample.wav
+!testdata/sample.mp3
+!testdata/sample.flac
+!testdata/reference_*
