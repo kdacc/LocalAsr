@@ -31,7 +31,24 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
     private bool _disposed;
 
     /// <summary>Створює екземпляр зі стандартними реалізаціями внутрішніх модулів.</summary>
-    public OnnxTranscriber() : this(new ModelLoader(), new AudioProcessor(), new BpeTokenizer()) { }
+    public OnnxTranscriber() : this(useDecoderCache: true) { }
+
+    /// <summary>
+    /// Створює екземпляр зі стандартними реалізаціями внутрішніх модулів.
+    /// </summary>
+    /// <param name="useDecoderCache">
+    /// Використовувати KV-cache декодера, якщо в каталозі моделі є файл decoder_with_past_model.onnx.
+    /// Кеш суттєво пришвидшує декодування, але потребує більше оперативної пам'яті
+    /// (у пам'ять завантажується ще одна копія декодера).
+    /// </param>
+    public OnnxTranscriber(bool useDecoderCache)
+        : this(new ModelLoader(useDecoderCache), new AudioProcessor(), new BpeTokenizer()) { }
+
+    /// <summary>
+    /// Чи використовує завантажена модель KV-cache декодера. Дорівнює <c>false</c>, якщо модель
+    /// не завантажена, кеш вимкнено або в каталозі моделі немає сумісного decoder_with_past_model.onnx.
+    /// </summary>
+    public bool UsesDecoderCache => _session?.SupportsDecoderCache ?? false;
 
     internal OnnxTranscriber(IModelLoader modelLoader, IAudioProcessor audioProcessor, ITokenizer tokenizer)
     {

@@ -15,6 +15,15 @@
     <RepositoryUrl>https://github.com/kdacc/LocalAsr</RepositoryUrl>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>CS1591</WarningsAsErrors>
+
+    <!-- Вбудовані аналізатори якості коду .NET (правила CA) з рекомендованим набором. -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+
+    <!-- Відтворюване збирання, Source Link і пакет символів для NuGet. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <ItemGroup>

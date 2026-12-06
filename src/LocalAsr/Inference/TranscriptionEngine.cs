@@ -62,11 +62,17 @@ internal sealed class TranscriptionEngine
         var generated = new List<int>();
         var probabilities = new List<double>();
 
+        // З KV-cache перший крок обробляє весь промпт, а далі декодеру подається лише
+        // останній доданий токен; без кешу щоразу подається вся послідовність.
+        var cache = _session.SupportsDecoderCache ? new DecoderCache() : null;
+
         for (int step = 0; step < maxTokens && sequence.Count < MaxContext; step++)
         {
             ct.ThrowIfCancellationRequested();
 
-            var logits = _session.RunDecoder(sequence, hidden);
+            var logits = cache is null
+                ? _session.RunDecoder(sequence, hidden)
+                : _session.RunDecoderCached(cache.IsEmpty ? sequence : (IReadOnlyList<int>)new[] { sequence[^1] }, hidden, cache);
             var (token, probability) = SelectNext(logits, sequence, prompt.Length, timestamps);
 
             if (_tokenizer.IsEndOfText(token)) break;

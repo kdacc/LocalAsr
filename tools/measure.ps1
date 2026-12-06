@@ -1,35 +1,57 @@
+﻿# Вимірювання швидкодії та пам'яті. Модель завантажується ОДИН раз на кожну конфігурацію,
+# далі кожен файл транскрибується $Runs разів у тому самому процесі (режим --bench у CLI).
+# Перший прогін вважається холодним (прогрівання JIT і ONNX Runtime), середнє рахується по решті.
+#
+# Запуск:  powershell -ExecutionPolicy Bypass -File .\tools\measure.ps1
+#          powershell -ExecutionPolicy Bypass -File .\tools\measure.ps1 -Runs 5 -Models whisper-small
+
+param(
+    [string[]] $Models = @("whisper-small", "whisper-medium"),
+    [string[]] $Audio  = @("testdata\audio\audio-1.mp3", "testdata\audio\audio-4.mp3", "testdata\audio\long-audio.mp3"),
+    [int]      $Runs   = 3,
+    [switch]   $CompareCache,          # додатково виміряти без KV-cache (для порівняння до/після)
+    [string]   $Csv    = "testdata\measure.csv"
+)
+
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $exe = "src\LocalAsr.Cli\bin\Release\net10.0\LocalAsr.Cli.exe"
+if (-not (Test-Path $exe)) { throw "Не знайдено $exe. Спочатку виконайте: dotnet build -c Release" }
+if (Test-Path $Csv) { Remove-Item $Csv }
 
-function Measure-Run($model, $audio) {
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process $exe -ArgumentList "--model `"$model`" --audio `"$audio`"" `
-         -PassThru -NoNewWindow -RedirectStandardOutput "out.txt" -RedirectStandardError "err.txt"
-    $null = $p.Handle
-    $peak = 0
-    while (-not $p.HasExited) {
-        try { $p.Refresh(); if ($p.PeakWorkingSet64 -gt $peak) { $peak = $p.PeakWorkingSet64 } } catch {}
-        Start-Sleep -Milliseconds 50
+$cacheModes = if ($CompareCache) { @($true, $false) } else { @($true) }
+
+foreach ($model in $Models) {
+    foreach ($useCache in $cacheModes) {
+        $cliArgs = @("--model", "models\$model", "--bench", $Runs, "--csv", $Csv)
+        foreach ($a in $Audio) { $cliArgs += @("--audio", $a) }
+        if (-not $useCache) { $cliArgs += "--no-cache" }
+
+        Write-Host "=== $model, KV-cache: $useCache ===" -ForegroundColor Cyan
+        & $exe @cliArgs
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Помилка: $model (код $LASTEXITCODE)" }
     }
-    $sw.Stop()
-    if ($p.ExitCode -ne 0) { Write-Warning "Помилка ($audio): $(Get-Content out.txt -Raw)" }
+}
+
+$rows = Import-Csv $Csv
+$summary = $rows | Group-Object model, kv_cache, audio | ForEach-Object {
+    $all  = $_.Group
+    $warm = @($all | Where-Object { [int]$_.run -gt 1 })
+    if ($warm.Count -eq 0) { $warm = $all }
+    $t   = ($warm | ForEach-Object { [double]::Parse($_.transcribe_s, [cultureinfo]::InvariantCulture) } | Measure-Object -Average).Average
+    $dur = [double]::Parse($all[0].audio_s, [cultureinfo]::InvariantCulture)
     [pscustomobject]@{
-        Model    = Split-Path $model -Leaf
-        Audio    = Split-Path $audio -Leaf
-        Seconds  = [math]::Round($sw.Elapsed.TotalSeconds, 1)
-        PeakMB   = [math]::Round($peak / 1MB)
-        ExitCode = $p.ExitCode
+        Model       = $all[0].model
+        KvCache     = $all[0].kv_cache
+        Audio       = $all[0].audio
+        AudioSec    = [math]::Round($dur, 1)
+        LoadSec     = [math]::Round([double]::Parse($all[0].load_s, [cultureinfo]::InvariantCulture), 1)
+        ColdSec     = [math]::Round([double]::Parse($all[0].transcribe_s, [cultureinfo]::InvariantCulture), 1)
+        WarmSec     = [math]::Round($t, 1)
+        RTF         = [math]::Round($t / $dur, 2)
+        PeakMB      = ($all | ForEach-Object { [int]$_.peak_mb } | Measure-Object -Maximum).Maximum
     }
 }
-
-$results = @()
-foreach ($model in "models\whisper-small", "models\whisper-medium") {
-    foreach ($audio in "testdata\audio\audio-1.mp3", "testdata\audio\audio-4.mp3", "testdata\audio\long-audio.mp3") {
-        for ($i = 1; $i -le 2; $i++) {
-            $results += Measure-Run $model $audio
-        }
-    }
-}
-$results | Format-Table -AutoSize
+$summary | Format-Table -AutoSize
 
 Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
 "RAM, GB: " + [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)

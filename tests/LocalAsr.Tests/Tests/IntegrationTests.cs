@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LocalAsr.Inference;
 using LocalAsr.Models;
 using LocalAsr.Tests.Helpers;
 
@@ -124,6 +125,48 @@ public class IntegrationTests
             new TranscriptionOptions { AutoDetectLanguage = false, Language = "uk" });
 
         Assert.Equal(ReferenceTokens, window.Tokens);
+    }
+
+    [SkippableFact]
+    public async Task Engine_DecoderCache_GivesSameTokensAsFullDecoding()
+    {
+        var path = RequireSample();
+        Skip.IfNot(_fixture.Session!.SupportsDecoderCache,
+            "У каталозі моделі немає сумісного decoder_with_past_model.onnx");
+
+        using var plain = await new ModelLoader(useDecoderCache: false).LoadAsync(TestPaths.ModelDirectory);
+        Assert.False(plain.SupportsDecoderCache);
+        var plainEngine = new TranscriptionEngine(plain, _fixture.Tokenizer!);
+
+        var pcm = await _fixture.Audio.LoadAudioAsync(path);
+        var mel = _fixture.Audio.GenerateMelSpectrogram(pcm);
+
+        foreach (var timestamps in new[] { false, true })
+        {
+            var options = new TranscriptionOptions
+            {
+                AutoDetectLanguage = false, Language = "uk", ReturnTimestamps = timestamps
+            };
+            var cached = await _fixture.Engine!.RunInferenceAsync(mel, options);
+            var full = await plainEngine.RunInferenceAsync(mel, options);
+
+            Assert.Equal(full.Tokens, cached.Tokens);
+        }
+    }
+
+    [SkippableFact]
+    public async Task Transcriber_WithoutDecoderCache_GivesSameText()
+    {
+        var path = RequireSample();
+
+        using var plain = new OnnxTranscriber(useDecoderCache: false);
+        await plain.LoadModelAsync(TestPaths.ModelDirectory);
+        Assert.False(plain.UsesDecoderCache);
+
+        var expected = await _fixture.Transcriber!.TranscribeAsync(path);
+        var actual = await plain.TranscribeAsync(path);
+
+        Assert.Equal(expected.Text, actual.Text);
     }
 
     [SkippableFact]

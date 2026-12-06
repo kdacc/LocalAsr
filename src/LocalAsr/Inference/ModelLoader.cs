@@ -8,9 +8,18 @@ internal sealed class ModelLoader : IModelLoader
 {
     private const string EncoderFile = "encoder_model.onnx";
     private const string DecoderFile = "decoder_model.onnx";
+    private const string DecoderWithPastFile = "decoder_with_past_model.onnx";
 
     private static readonly string[] RequiredFiles =
         { EncoderFile, DecoderFile, "tokenizer.json", "generation_config.json" };
+
+    private readonly bool _useDecoderCache;
+
+    /// <param name="useDecoderCache">
+    /// Завантажувати decoder_with_past_model.onnx (якщо він є в каталозі) для декодування з KV-cache.
+    /// Файл необов'язковий: без нього декодер працює без кешу.
+    /// </param>
+    public ModelLoader(bool useDecoderCache = true) => _useDecoderCache = useDecoderCache;
 
     public void Validate(string modelDirectory)
     {
@@ -35,6 +44,7 @@ internal sealed class ModelLoader : IModelLoader
         {
             InferenceSession? encoder = null;
             InferenceSession? decoder = null;
+            InferenceSession? decoderWithPast = null;
             try
             {
                 using var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
@@ -42,18 +52,34 @@ internal sealed class ModelLoader : IModelLoader
                 decoder = new InferenceSession(Path.Combine(modelDirectory, DecoderFile), options);
 
                 var (hidden, frames, vocab) = ReadShapes(encoder, decoder);
-                return new OnnxInferenceSession(encoder, decoder, hidden, frames, vocab);
+
+                var withPastPath = Path.Combine(modelDirectory, DecoderWithPastFile);
+                if (_useDecoderCache && File.Exists(withPastPath))
+                {
+                    decoderWithPast = new InferenceSession(withPastPath, options);
+                    if (!OnnxInferenceSession.IsCacheCompatible(decoder, decoderWithPast))
+                    {
+                        // Несумісний експорт (наприклад, decoder_model.onnx без виходів present.*):
+                        // працюємо без кешу, як і без цього файлу.
+                        decoderWithPast.Dispose();
+                        decoderWithPast = null;
+                    }
+                }
+
+                return new OnnxInferenceSession(encoder, decoder, hidden, frames, vocab, decoderWithPast);
             }
             catch (OnnxRuntimeException ex)
             {
                 encoder?.Dispose();
                 decoder?.Dispose();
+                decoderWithPast?.Dispose();
                 throw new InvalidModelException("Не вдалося завантажити ONNX-модель.", ex);
             }
             catch
             {
                 encoder?.Dispose();
                 decoder?.Dispose();
+                decoderWithPast?.Dispose();
                 throw;
             }
         }, cancellationToken);
