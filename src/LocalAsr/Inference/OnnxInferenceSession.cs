@@ -23,6 +23,9 @@ internal sealed class OnnxInferenceSession : IDisposable
     private const string PastPrefix = "past_key_values.";
     private const string PresentPrefix = "present.";
 
+    private static readonly string[] EncoderOutputs = { "last_hidden_state" };
+    private static readonly string[] LogitsOutput = { "logits" };
+
     private readonly InferenceSession _encoder;
     private readonly InferenceSession _decoder;
     private readonly InferenceSession? _decoderWithPast;
@@ -112,8 +115,8 @@ internal sealed class OnnxInferenceSession : IDisposable
             var input = new DenseTensor<float>(mel, new[] { 1, MelBins, MelFrames });
             using var results = _encoder.Run(
                 new[] { NamedOnnxValue.CreateFromTensor("input_features", input) },
-                new[] { "last_hidden_state" });
-            return results.First().AsTensor<float>().ToArray();
+                EncoderOutputs);
+            return results[0].AsTensor<float>().ToArray();
         }
         catch (OnnxRuntimeException ex)
         {
@@ -135,8 +138,8 @@ internal sealed class OnnxInferenceSession : IDisposable
         {
             using var results = _decoder.Run(
                 new[] { InputIds(tokens), Hidden(encoderHiddenStates) },
-                new[] { "logits" });
-            return LastLogits(results.First().AsTensor<float>(), tokens.Count);
+                LogitsOutput);
+            return LastLogits(results[0].AsTensor<float>(), tokens.Count);
         }
         catch (OnnxRuntimeException ex)
         {

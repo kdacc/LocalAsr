@@ -48,7 +48,7 @@ internal sealed class AudioProcessor : IAudioProcessor
         }
     }
 
-    private float[] DecodeWav(string path)
+    private static float[] DecodeWav(string path)
     {
         using var stream = File.OpenRead(path);
         var wave = new WaveFile(stream);
@@ -116,7 +116,7 @@ internal sealed class AudioProcessor : IAudioProcessor
 
     public float[] ConvertToPcm(float[] interleavedSamples, int sampleRate, int channels)
     {
-        if (channels < 1) throw new ArgumentOutOfRangeException(nameof(channels));
+        ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
 
         float[] mono;
         if (channels == 1)

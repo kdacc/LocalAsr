@@ -61,5 +61,5 @@ ONNX Runtime (MIT), NWaves (MIT), NLayer (MIT), CUETools.Codecs.FLAKE-Reloaded (
 ## Перевірка якості (CI)
 
 `.github/workflows/ci.yml`: експорт моделі в ONNX (кешується), усі тести на Windows, Ubuntu та
-macOS (x64/ARM64) без пропущених тестів, перевірка CLI, статичний аналіз і покриття в
+macOS (Apple Silicon, ARM64) без пропущених тестів, перевірка CLI, статичний аналіз і покриття в
 SonarQube Cloud (секрет `SONAR_TOKEN`), перевірка залежностей на вразливості, збирання NuGet-пакета.

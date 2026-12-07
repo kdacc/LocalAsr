@@ -19,7 +19,7 @@ public sealed class TranscriptionOptions
     /// Повертати сегменти з часовими мітками початку й кінця фрази.
     /// За замовчуванням вимкнено (увесь вміст вікна — один сегмент).
     /// </summary>
-    public bool ReturnTimestamps { get; init; } = false;
+    public bool ReturnTimestamps { get; init; }
 
     /// <summary>
     /// Максимальна кількість токенів, що генеруються для одного 30-секундного вікна
