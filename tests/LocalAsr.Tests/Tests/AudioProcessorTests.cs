@@ -9,7 +9,13 @@ public class AudioProcessorTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("asr-audio-").FullName;
     private readonly AudioProcessor _processor = new();
 
-    public void Dispose() => Directory.Delete(_dir, true);
+    private static readonly float[] AveragedStereo = { 0.5f, 0.5f, 0.5f };
+
+    public void Dispose()
+    {
+        Directory.Delete(_dir, true);
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public async Task LoadAudio_MissingFile_ThrowsFileNotFound()
@@ -58,7 +64,7 @@ public class AudioProcessorTests : IDisposable
     {
         var mono = _processor.ConvertToPcm(new float[] { 1, 0, 1, 0, 1, 0 }, 16000, 2);
 
-        Assert.Equal(new[] { 0.5f, 0.5f, 0.5f }, mono);
+        Assert.Equal(AveragedStereo, mono);
     }
 
     [Fact]

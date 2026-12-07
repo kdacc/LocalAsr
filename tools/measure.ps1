@@ -9,7 +9,7 @@ param(
     [string[]] $Models = @("whisper-small", "whisper-medium"),
     [string[]] $Audio  = @("testdata\audio\audio-1.mp3", "testdata\audio\audio-4.mp3", "testdata\audio\long-audio.mp3"),
     [int]      $Runs   = 3,
-    [switch]   $CompareCache,          # додатково виміряти без KV-cache (для порівняння до/після)
+    [switch]   $CompareCache,          # додатково виміряти без KV-cache (для порівняння «до/після»)
     [string]   $Csv    = "testdata\measure.csv"
 )
 
@@ -32,6 +32,7 @@ foreach ($model in $Models) {
     }
 }
 
+# Зведена таблиця: середнє по прогонах 2..N (без холодного).
 $rows = Import-Csv $Csv
 $summary = $rows | Group-Object model, kv_cache, audio | ForEach-Object {
     $all  = $_.Group
@@ -55,4 +56,3 @@ $summary | Format-Table -AutoSize
 
 Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
 "RAM, GB: " + [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
-

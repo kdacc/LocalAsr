@@ -11,7 +11,11 @@ public class ModelLoaderTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory("asr-model-").FullName;
     private readonly ModelLoader _loader = new();
 
-    public void Dispose() => Directory.Delete(_dir, true);
+    public void Dispose()
+    {
+        Directory.Delete(_dir, true);
+        GC.SuppressFinalize(this);
+    }
 
     private void CreateEmptyModelFiles()
     {

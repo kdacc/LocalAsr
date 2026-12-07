@@ -47,17 +47,18 @@ public class IntegrationTests
             () => _fixture.Tokenizer!.GetInitialPromptTokens("xx", false));
     }
 
+    // <|startoftranscript|>, <|uk|>, <|transcribe|> [, <|notimestamps|>]
+    private static readonly int[] PromptWithoutTimestamps = { 50258, 50280, 50359, 50363 };
+    private static readonly int[] PromptWithTimestamps = { 50258, 50280, 50359 };
+
     [SkippableFact]
     public void Tokenizer_PromptTokens_MatchWhisperSpecification()
     {
         Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
         var tokenizer = _fixture.Tokenizer!;
 
-        Assert.Equal(new[] { 50258, 50280, 50359, 50363 },
-            tokenizer.GetInitialPromptTokens("uk", false));
-
-        Assert.Equal(new[] { 50258, 50280, 50359 },
-            tokenizer.GetInitialPromptTokens("<|uk|>", true));
+        Assert.Equal(PromptWithoutTimestamps, tokenizer.GetInitialPromptTokens("uk", false));
+        Assert.Equal(PromptWithTimestamps, tokenizer.GetInitialPromptTokens("<|uk|>", true));
     }
 
     [SkippableFact]

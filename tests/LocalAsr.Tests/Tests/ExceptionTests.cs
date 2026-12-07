@@ -34,9 +34,9 @@ public class ExceptionTests
     [Fact]
     public void AllExceptions_DeriveFromWhisperException()
     {
-        Assert.IsAssignableFrom<WhisperException>(new WhisperFileNotFoundException("m"));
-        Assert.IsAssignableFrom<WhisperException>(new InvalidModelException("m"));
-        Assert.IsAssignableFrom<WhisperException>(new UnsupportedFormatException("m"));
-        Assert.IsAssignableFrom<WhisperException>(new InferenceException("m"));
+        Assert.IsType<WhisperException>(new WhisperFileNotFoundException("m"), exactMatch: false);
+        Assert.IsType<WhisperException>(new InvalidModelException("m"), exactMatch: false);
+        Assert.IsType<WhisperException>(new UnsupportedFormatException("m"), exactMatch: false);
+        Assert.IsType<WhisperException>(new InferenceException("m"), exactMatch: false);
     }
 }

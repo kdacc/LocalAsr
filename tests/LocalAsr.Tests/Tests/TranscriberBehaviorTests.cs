@@ -47,9 +47,11 @@ public class TranscriberBehaviorTests
     public void Dispose_CalledTwice_DoesNotThrow()
     {
         var transcriber = new OnnxTranscriber();
+        transcriber.Dispose();
 
-        transcriber.Dispose();
-        transcriber.Dispose();
+        var exception = Record.Exception(transcriber.Dispose);
+
+        Assert.Null(exception);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ concurrency:
 
 env:
   DOTNET_NOLOGO: true
-  MODEL_CACHE_KEY: whisper-small-onnx-with-past-v1
+  MODEL_CACHE_KEY: whisper-small-onnx-with-past-v2   # щоб експортувати модель заново - потрібно змінити ключ кешу (v2)
 
 jobs:
   # експорт whisper-small у ONNX один раз; модель зберігається в кеші, спільному для всіх ОС.
@@ -37,8 +37,8 @@ jobs:
       - name: Експорт openai/whisper-small
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install "optimum-onnx[onnxruntime]"
+          pip install --only-binary :all: "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install --only-binary :all: "optimum-onnx[onnxruntime]==0.1.0"
           optimum-cli export onnx --model openai/whisper-small \
             --task automatic-speech-recognition-with-past --no-post-process models/whisper-small
           rm -f models/whisper-small/decoder_model_merged.onnx
@@ -51,6 +51,7 @@ jobs:
           key: ${{ env.MODEL_CACHE_KEY }}
           enableCrossOsArchive: true
 
+  # усі тести (unit + integration з моделлю) і перевірка CLI на ОС із ТЗ.
   test:
     name: Тести (${{ matrix.os }})
     needs: model
@@ -80,7 +81,6 @@ jobs:
           dotnet build -c Release
           dotnet test -c Release --no-build --logger "trx;LogFileName=tests.trx" --results-directory TestResults
 
-      # Пропущений тест у CI означає, що бракує моделі чи testdata, тому вважається провалом.
       - name: Жодного пропущеного тесту
         if: always()
         run: |
@@ -102,7 +102,6 @@ jobs:
           if ($LASTEXITCODE -ne 1 -or $out -notmatch 'WhisperFileNotFoundException') { throw "CLI: сценарій помилки" }
           exit 0
 
-  # 3. Статичний аналіз і покриття в SonarQube Cloud (потрібен секрет SONAR_TOKEN).
   sonar:
     name: SonarQube Cloud
     needs: model
@@ -143,7 +142,7 @@ jobs:
             --collect "XPlat Code Coverage;Format=opencover"
           dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
-  # 4. Вразливі залежності та NuGet-пакет з перевіркою метаданих.
+  # вразливі залежності та NuGet-пакет з перевіркою метаданих
   pack:
     name: NuGet-пакет
     needs: test
