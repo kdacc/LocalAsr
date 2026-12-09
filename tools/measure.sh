@@ -23,4 +23,3 @@ done
 
 echo; echo "=== Зведення ==="
 grep -E "^===|Модель:|[Mm]aximum resident set size" "$log"
-chmod +x tools/measure.sh

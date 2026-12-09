@@ -18,4 +18,3 @@ for m in small medium; do
   if [ ${#uk[@]} -gt 0 ]; then "$CLI" --model models/whisper-$m "${uk[@]}" --language uk --bench 1 --out-dir "$out"; fi
   if [ ${#en[@]} -gt 0 ]; then "$CLI" --model models/whisper-$m "${en[@]}" --language en --bench 1 --out-dir "$out"; fi
 done
-chmod +x tools/run.sh

@@ -29,11 +29,7 @@ optimum-cli export onnx --model openai/whisper-small \
   --task automatic-speech-recognition-with-past models/whisper-small
 ```
 
-Каталог моделі має містити `encoder_model.onnx`, `decoder_model.onnx`, `tokenizer.json`,
-`generation_config.json` і, бажано, `decoder_with_past_model.onnx`. З останнім декодер працює
-з KV-cache: ключі й значення уваги з попередніх кроків не перераховуються, тому декодування
-значно швидше, але в пам'ять завантажується ще одна копія декодера. Без цього файлу (або з
-`new OnnxTranscriber(useDecoderCache: false)`) бібліотека працює без кешу.
+Каталог моделі має містити `encoder_model.onnx`, `decoder_model_merged.onnx`, `tokenizer.json` і `generation_config.json`. Об'єднаний декодер виконує і перший крок, і кроки з KV-cache однією сесією зі спільними вагами, тому кеш не потребує додаткової пам'яті під другу копію декодера. Старий формат (`decoder_model.onnx + decoder_with_past_model.onnx`) також підтримується. Кеш можна вимкнути через new OnnxTranscriber(useDecoderCache: false).
 
 ## Вимірювання швидкодії
 
