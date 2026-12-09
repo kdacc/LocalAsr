@@ -13,7 +13,7 @@ concurrency:
 
 env:
   DOTNET_NOLOGO: true
-  MODEL_CACHE_KEY: whisper-small-onnx-with-past-v2   # щоб експортувати модель заново - потрібно змінити ключ кешу (v2)
+  MODEL_CACHE_KEY: whisper-small-onnx-merged-v3
 
 jobs:
   # експорт whisper-small у ONNX один раз; модель зберігається в кеші, спільному для всіх ОС.
@@ -47,7 +47,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: models/whisper-small
-          key: ${{ env.MODEL_CACHE_KEY }}-merge
+          key: ${{ env.MODEL_CACHE_KEY }}-
           enableCrossOsArchive: true
 
   # усі тести (unit + integration з моделлю) і перевірка CLI на ОС із ТЗ.
