@@ -5,13 +5,14 @@ public sealed class TranscriptionOptions
 {
     /// <summary>
     /// Код мови за ISO 639-1 (наприклад, <c>"uk"</c>, <c>"en"</c>).
+    /// Якщо задано, автовизначення мови не виконується.
     /// Обов'язковий, якщо <see cref="AutoDetectLanguage"/> вимкнено.
     /// </summary>
     public string? Language { get; init; }
 
     /// <summary>
-    /// Автоматично визначати мову за першим 30-секундним вікном запису.
-    /// За замовчуванням увімкнено.
+    /// Автоматично визначати мову за першим 30-секундним вікном запису,
+    /// якщо <see cref="Language"/> не задано. За замовчуванням увімкнено.
     /// </summary>
     public bool AutoDetectLanguage { get; init; } = true;
 

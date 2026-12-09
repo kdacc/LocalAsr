@@ -84,6 +84,26 @@ public class IntegrationTests
 
         Assert.Equal(auto.Text, fixedLanguage.Text);
     }
+    
+    [SkippableFact]
+    public async Task Transcribe_LanguageSet_AutoDetectionNotUsed()
+    {
+        var path = RequireSample();
+
+        var result = await _fixture.Transcriber!.TranscribeAsync(path,
+            new TranscriptionOptions { Language = "en" });
+
+        Assert.Equal("en", result.Language);
+    }
+
+    [SkippableFact]
+    public void Session_MergedDecoder_SupportsCache()
+    {
+        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        Skip.IfNot(_fixture.IsMerged, "У каталозі моделі немає decoder_model_merged.onnx");
+
+        Assert.True(_fixture.Session!.SupportsDecoderCache);
+    }
 
     [SkippableFact]
     public async Task Transcribe_WithTimestamps_SegmentsAreOrderedAndInsideRecording()
@@ -119,6 +139,8 @@ public class IntegrationTests
     public async Task Engine_Tokens_MatchHuggingFaceReference()
     {
         var path = RequireSample();
+            Skip.IfNot(_fixture.Session!.HiddenSize == 768,
+                "Еталонні токени отримано для whisper-small");
         var pcm = await _fixture.Audio.LoadAudioAsync(path);
         var mel = _fixture.Audio.GenerateMelSpectrogram(pcm);
 
@@ -132,8 +154,7 @@ public class IntegrationTests
     public async Task Engine_DecoderCache_GivesSameTokensAsFullDecoding()
     {
         var path = RequireSample();
-        Skip.IfNot(_fixture.Session!.SupportsDecoderCache,
-            "У каталозі моделі немає сумісного decoder_with_past_model.onnx");
+            Skip.IfNot(_fixture.Session!.SupportsDecoderCache, "Модель не підтримує KV-cache");
 
         using var plain = await new ModelLoader(useDecoderCache: false).LoadAsync(TestPaths.ModelDirectory);
         Assert.False(plain.SupportsDecoderCache);

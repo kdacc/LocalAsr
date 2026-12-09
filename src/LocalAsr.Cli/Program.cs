@@ -26,9 +26,16 @@ static string Fmt(TimeSpan t) => t.ToString(@"hh\:mm\:ss\.ff");
 static long PeakMemoryMb()
 {
     using var process = Process.GetCurrentProcess();
-    process.Refresh();
-    return process.PeakWorkingSet64 / (1024 * 1024);
+    long peak = process.PeakWorkingSet64;
+    if (peak > 0) return peak / (1024 * 1024);
+
+    if (getrusage(0, out var usage) == 0)
+        return OperatingSystem.IsMacOS() ? usage.MaxRss / (1024 * 1024) : usage.MaxRss / 1024;
+    return 0;
 }
+
+[System.Runtime.InteropServices.DllImport("libc")]
+static extern int getrusage(int who, out RUsage usage);
 
 var modelDir = Arg(args, "--model");
 var audioPaths = Args(args, "--audio");
@@ -129,9 +136,6 @@ catch (OperationCanceledException)
     return 130;
 }
 
-// Режим вимірювання: модель уже завантажена, кожен файл транскрибується runs разів.
-// Перший прогін (холодний) включає прогрівання JIT та ONNX Runtime, тому середнє рахується
-// по решті прогонів, якщо їх більше одного.
 static async Task<int> RunBenchmarkAsync(OnnxTranscriber transcriber, string modelDir, List<string> audioPaths,
     TranscriptionOptions options, int runs, double loadSeconds, string? csvPath, string? outDir,
     CancellationToken ct)
@@ -181,4 +185,13 @@ static async Task<int> RunBenchmarkAsync(OnnxTranscriber transcriber, string mod
         Console.WriteLine($"Результати дописано у {csvPath}");
     }
     return 0;
+}
+
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+struct RUsage
+{
+    public long UtimeSec, UtimeUsec, StimeSec, StimeUsec; 
+    public long MaxRss;                                   
+    public long IxRss, IdRss, IsRss, MinFlt, MajFlt, NSwap, InBlock, OuBlock,
+        MsgSnd, MsgRcv, NSignals, NVcsw, NIvcsw;
 }

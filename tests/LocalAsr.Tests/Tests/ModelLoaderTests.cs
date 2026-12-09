@@ -5,8 +5,8 @@ namespace LocalAsr.Tests;
 
 public class ModelLoaderTests : IDisposable
 {
-    private static readonly string[] RequiredFiles =
-        { "encoder_model.onnx", "decoder_model.onnx", "tokenizer.json", "generation_config.json" };
+    private static readonly string[] CommonFiles =
+        { "encoder_model.onnx", "tokenizer.json", "generation_config.json" };
 
     private readonly string _dir = Directory.CreateTempSubdirectory("asr-model-").FullName;
     private readonly ModelLoader _loader = new();
@@ -17,9 +17,9 @@ public class ModelLoaderTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private void CreateEmptyModelFiles()
+    private void CreateEmptyFiles(params string[] files)
     {
-        foreach (var file in RequiredFiles) File.WriteAllBytes(Path.Combine(_dir, file), Array.Empty<byte>());
+        foreach (var file in files) File.WriteAllBytes(Path.Combine(_dir, file), Array.Empty<byte>());
     }
 
     [Fact]
@@ -35,9 +35,28 @@ public class ModelLoaderTests : IDisposable
     }
 
     [Fact]
-    public void Validate_AllFilesPresent_DoesNotThrow()
+    public void Validate_NoDecoder_Throws()
     {
-        CreateEmptyModelFiles();
+        CreateEmptyFiles(CommonFiles);
+
+        var ex = Assert.Throws<WhisperFileNotFoundException>(() => _loader.Validate(_dir));
+        Assert.Contains("decoder_model_merged.onnx", ex.Message);
+    }
+
+    [Fact]
+    public void Validate_MergedDecoder_DoesNotThrow()
+    {
+        CreateEmptyFiles(CommonFiles);
+        CreateEmptyFiles("decoder_model_merged.onnx");
+
+        _loader.Validate(_dir);
+    }
+
+    [Fact]
+    public void Validate_LegacyDecoder_DoesNotThrow()
+    {
+        CreateEmptyFiles(CommonFiles);
+        CreateEmptyFiles("decoder_model.onnx");
 
         _loader.Validate(_dir);
     }
@@ -45,7 +64,8 @@ public class ModelLoaderTests : IDisposable
     [Fact]
     public async Task Load_CorruptedModel_ThrowsInvalidModel()
     {
-        CreateEmptyModelFiles();
+        CreateEmptyFiles(CommonFiles);
+        CreateEmptyFiles("decoder_model_merged.onnx");
 
         await Assert.ThrowsAsync<InvalidModelException>(() => _loader.LoadAsync(_dir));
     }

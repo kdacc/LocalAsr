@@ -26,7 +26,7 @@ foreach (var s in result.Segments)
 ```bash
 pip install "optimum-onnx[onnxruntime]"
 optimum-cli export onnx --model openai/whisper-small \
-  --task automatic-speech-recognition-with-past --no-post-process models/whisper-small
+  --task automatic-speech-recognition-with-past models/whisper-small
 ```
 
 Каталог моделі має містити `encoder_model.onnx`, `decoder_model.onnx`, `tokenizer.json`,

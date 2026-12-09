@@ -40,15 +40,14 @@ jobs:
           pip install --only-binary :all: "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install --only-binary :all: "optimum-onnx[onnxruntime]==0.1.0"
           optimum-cli export onnx --model openai/whisper-small \
-            --task automatic-speech-recognition-with-past --no-post-process models/whisper-small
-          rm -f models/whisper-small/decoder_model_merged.onnx
-          test -f models/whisper-small/decoder_with_past_model.onnx
+            --task automatic-speech-recognition-with-past models/whisper-small
+          test -f models/whisper-small/decoder_model_merged.onnx
 
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: models/whisper-small
-          key: ${{ env.MODEL_CACHE_KEY }}
+          key: ${{ env.MODEL_CACHE_KEY }}-merge
           enableCrossOsArchive: true
 
   # усі тести (unit + integration з моделлю) і перевірка CLI на ОС із ТЗ.

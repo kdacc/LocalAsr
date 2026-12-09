@@ -29,9 +29,15 @@ internal sealed class TranscriptionEngine
         var hidden = _session.RunEncoder(mel);
         ct.ThrowIfCancellationRequested();
 
-        string language = options.AutoDetectLanguage
-            ? DetectLanguage(hidden)
-            : options.Language ?? throw new ArgumentException("Мову не задано, а автовизначення вимкнено.", nameof(options));
+        // Явно задана мова має пріоритет: автовизначення виконується, лише якщо Language не задано.
+        bool hasLanguage = !string.IsNullOrWhiteSpace(options.Language);
+        string language;
+        if (hasLanguage)
+            language = options.Language!;
+        else if (options.AutoDetectLanguage)
+            language = DetectLanguage(hidden);
+        else
+            throw new ArgumentException("Мову не задано, а автовизначення вимкнено.", nameof(options));
 
         var prompt = _tokenizer.GetInitialPromptTokens(language, options.ReturnTimestamps);
         var (tokens, probabilities) = GenerateTokens(hidden, prompt, options.MaxTokens, options.ReturnTimestamps, ct);
@@ -62,8 +68,6 @@ internal sealed class TranscriptionEngine
         var generated = new List<int>();
         var probabilities = new List<double>();
 
-        // З KV-cache перший крок обробляє весь промпт, а далі декодеру подається лише
-        // останній доданий токен; без кешу щоразу подається вся послідовність.
         var cache = _session.SupportsDecoderCache ? new DecoderCache() : null;
 
         for (int step = 0; step < maxTokens && sequence.Count < MaxContext; step++)
@@ -130,8 +134,8 @@ internal sealed class TranscriptionEngine
 
         if (lastWasTimestamp)
         {
-            if (penultimateWasTimestamp) Fill(logits, tsBegin, vocab, NegInf); // пара завершена: далі текст або EOT
-            else Fill(logits, 0, eot, NegInf);                                  // після тексту й мітки: мітка або EOT
+            if (penultimateWasTimestamp) Fill(logits, tsBegin, vocab, NegInf); 
+            else Fill(logits, 0, eot, NegInf);                                  
         }
 
         int lastTimestamp = -1;
@@ -155,7 +159,7 @@ internal sealed class TranscriptionEngine
         if (timestampMass > bestText) Fill(logits, 0, tsBegin, NegInf);
     }
 
-    /// Перетворює токени вікна на сегменти з часом (зсув windowStart у секундах)
+    /// <summary>Перетворює токени вікна на сегменти з часом (зсув windowStart у секундах).</summary>
     public IReadOnlyList<TranscriptionSegment> BuildSegments(WindowResult window, double windowStart,
         double windowDuration, bool timestamps)
     {
