@@ -18,9 +18,9 @@ public class IntegrationTests
 
     private string RequireSample(string fileName = "sample.wav")
     {
-        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
         var path = TestPaths.TestData(fileName);
-        Skip.IfNot(File.Exists(path), $"Немає testdata/{fileName}");
+        Skip.IfNot(File.Exists(path), $"Missing testdata/{fileName}");
         return path;
     }
 
@@ -41,7 +41,7 @@ public class IntegrationTests
     [SkippableFact]
     public void Tokenizer_UnknownLanguage_ThrowsArgumentException()
     {
-        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
 
         Assert.Throws<ArgumentException>(
             () => _fixture.Tokenizer!.GetInitialPromptTokens("xx", false));
@@ -54,7 +54,7 @@ public class IntegrationTests
     [SkippableFact]
     public void Tokenizer_PromptTokens_MatchWhisperSpecification()
     {
-        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
         var tokenizer = _fixture.Tokenizer!;
 
         Assert.Equal(PromptWithoutTimestamps, tokenizer.GetInitialPromptTokens("uk", false));
@@ -99,7 +99,7 @@ public class IntegrationTests
     [SkippableFact]
     public void Session_MergedDecoder_SupportsCache()
     {
-        Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
 
         Assert.True(_fixture.Session!.SupportsDecoderCache);
     }
@@ -139,7 +139,7 @@ public class IntegrationTests
     {
         var path = RequireSample();
             Skip.IfNot(_fixture.Session!.HiddenSize == 768,
-                "Еталонні токени отримано для whisper-small");
+                "Reference tokens were generated for whisper-small");
         var pcm = await _fixture.Audio.LoadAudioAsync(path);
         var mel = _fixture.Audio.GenerateMelSpectrogram(pcm);
 
@@ -153,7 +153,7 @@ public class IntegrationTests
     public async Task Engine_DecoderCache_GivesSameTokensAsFullDecoding()
     {
         var path = RequireSample();
-            Skip.IfNot(_fixture.Session!.SupportsDecoderCache, "Модель не підтримує KV-cache");
+            Skip.IfNot(_fixture.Session!.SupportsDecoderCache, "The model does not support KV-cache");
 
         using var plain = await new ModelLoader(useDecoderCache: false).LoadAsync(TestPaths.ModelDirectory);
         Assert.False(plain.SupportsDecoderCache);
@@ -223,7 +223,7 @@ public class IntegrationTests
     [SkippableFact]
     public void Tokenizer_UnknownLanguage_Throws()
     {
-        Skip.IfNot(_fixture.Available, "Модель не знайдено");
+        Skip.IfNot(_fixture.Available, "Model not found");
 
         Assert.Throws<ArgumentException>(() => _fixture.Tokenizer!.GetInitialPromptTokens("xx", false));
     }

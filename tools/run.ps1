@@ -14,7 +14,7 @@ foreach ($m in $models.Keys) {
     $out  = dotnet run -c Release --no-build --project $cli -- `
               --model $models[$m] --audio $_.FullName --language $lang 2>$null
     $code = $LASTEXITCODE
-    if ($code -ne 0) { Write-Warning "ПОМИЛКА ($code): $m $name"; return }
+    if ($code -ne 0) { Write-Warning "ERROR ($code): $m $name"; return }
 
     $text = ($out | Where-Object { $_ -notmatch '^\s*>' -and $_ -notmatch '^\[ERROR\]' }) -join " "
     Set-Content "testdata\out\$m\$name.txt" $text -Encoding utf8

@@ -5,8 +5,8 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 namespace LocalAsr.Inference;
 
 /// <summary>
-/// Кеш ключів і значень уваги декодера (KV-cache) для одного 30-секундного вікна.
-/// Ключі словника — імена входів past_key_values.* декодера.
+/// Decoder attention key/value cache (KV-cache) for one 30-second window.
+/// Dictionary keys are the names of the decoder's past_key_values.* inputs.
 /// </summary>
 internal sealed class DecoderCache
 {
@@ -42,12 +42,12 @@ internal sealed class OnnxInferenceSession : IDisposable
     public int EncoderFrames { get; }
     public int VocabSize { get; }
 
-    /// <summary>Чи використовується KV-cache декодера.</summary>
+    /// <summary>Whether the decoder KV-cache is used.</summary>
     public bool SupportsDecoderCache => _useCache;
 
     /// <summary>
-    /// Створює сесію з енкодера та об'єднаного декодера (decoder_model_merged.onnx):
-    /// одна сесія декодера виконує і перший крок, і кроки з KV-cache; гілку вибирає вхід use_cache_branch.
+    /// Creates a session from the encoder and the merged decoder (decoder_model_merged.onnx):
+    /// a single decoder session runs both the first step and the KV-cache steps; the branch is selected by the use_cache_branch input.
     /// </summary>
     internal OnnxInferenceSession(InferenceSession encoder, InferenceSession decoder,
         int hiddenSize, int encoderFrames, int vocabSize, bool useCache)
@@ -63,10 +63,10 @@ internal sealed class OnnxInferenceSession : IDisposable
             .Where(n => n.StartsWith(PastPrefix, StringComparison.Ordinal)).ToArray();
         foreach (var name in _pastInputs)
         {
-            // Форма past-тензора: [batch, heads, sequence, head_size].
+            // Past tensor shape: [batch, heads, sequence, head_size].
             var d = decoder.InputMetadata[name].Dimensions;
             if (d.Length != 4 || d[1] <= 0 || d[3] <= 0)
-                throw new InvalidModelException($"Непідтримувана форма входу {name}.");
+                throw new InvalidModelException($"Unsupported shape of input {name}.");
             _dummyPastShapes[name] = new[] { 1, d[1], 1, d[3] };
         }
 
@@ -82,7 +82,7 @@ internal sealed class OnnxInferenceSession : IDisposable
     {
         ThrowIfDisposed();
         if (mel.Length != MelBins * MelFrames)
-            throw new ArgumentException($"Очікується {MelBins * MelFrames} значень, отримано {mel.Length}.", nameof(mel));
+            throw new ArgumentException($"Expected {MelBins * MelFrames} values, got {mel.Length}.", nameof(mel));
 
         try
         {
@@ -94,19 +94,19 @@ internal sealed class OnnxInferenceSession : IDisposable
         }
         catch (OnnxRuntimeException ex)
         {
-            throw new InferenceException("Помилка під час роботи енкодера.", ex);
+            throw new InferenceException("Encoder inference failed.", ex);
         }
     }
 
     /// <summary>
-    /// Запуск декодера без кешу: на вхід подається вся послідовність токенів.
-    /// Повертає логіти останньої позиції.
+    /// Runs the decoder without cache: the whole token sequence is passed as input.
+    /// Returns the logits of the last position.
     /// </summary>
     public float[] RunDecoder(IReadOnlyList<int> tokens, float[] encoderHiddenStates)
     {
         ThrowIfDisposed();
         if (tokens.Count == 0)
-            throw new ArgumentException("Список токенів порожній.", nameof(tokens));
+            throw new ArgumentException("The token list is empty.", nameof(tokens));
 
         try
         {
@@ -117,29 +117,29 @@ internal sealed class OnnxInferenceSession : IDisposable
         }
         catch (OnnxRuntimeException ex)
         {
-            throw new InferenceException("Помилка під час роботи декодера.", ex);
+            throw new InferenceException("Decoder inference failed.", ex);
         }
     }
 
     /// <summary>
-    /// Запуск декодера з KV-cache. Якщо кеш порожній, на вхід подається весь початковий промпт,
-    /// і декодер заповнює кеш.
-    /// Інакше подається лише останній токен, і декодер дописує в кеш один крок.
-    /// Обидва режими виконує одна сесія декодера, режим задає вхід use_cache_branch.
-    /// Повертає логіти останньої позиції.
+    /// Runs the decoder with KV-cache. If the cache is empty, the whole initial prompt is passed
+    /// and the decoder fills the cache.
+    /// Otherwise only the last token is passed, and the decoder appends one step to the cache.
+    /// Both modes are run by a single decoder session; the mode is set by the use_cache_branch input.
+    /// Returns the logits of the last position.
     /// </summary>
     public float[] RunDecoderCached(IReadOnlyList<int> tokens, float[] encoderHiddenStates, DecoderCache cache)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(cache);
         if (!SupportsDecoderCache)
-            throw new InvalidOperationException("KV-cache недоступний для цієї моделі.");
+            throw new InvalidOperationException("KV-cache is not available for this model.");
         if (tokens.Count == 0)
-            throw new ArgumentException("Список токенів порожній.", nameof(tokens));
+            throw new ArgumentException("The token list is empty.", nameof(tokens));
 
         try
         {
-            // Перший крок: увесь промпт і порожній кеш; наступні: лише останній токен і накопичений кеш.
+            // First step: the whole prompt and an empty cache; next steps: only the last token and the accumulated cache.
             bool useCache = !cache.IsEmpty;
             var inputs = new List<NamedOnnxValue> { InputIds(tokens), Hidden(encoderHiddenStates) };
             inputs.AddRange(MergedInputs(useCache, cache));
@@ -154,23 +154,23 @@ internal sealed class OnnxInferenceSession : IDisposable
                 }
                 else if (value.Name.StartsWith(PresentPrefix, StringComparison.Ordinal))
                 {
-                    // present.X стає входом past_key_values.X на наступному кроці.
+                    // present.X becomes the past_key_values.X input on the next step.
                     var tensor = value.AsTensor<float>();
                     cache.Values[PastPrefix + value.Name[PresentPrefix.Length..]] =
                         new DenseTensor<float>(tensor.ToArray(), tensor.Dimensions);
                 }
             }
-            return logits ?? throw new InferenceException("Декодер не повернув logits.");
+            return logits ?? throw new InferenceException("The decoder did not return logits.");
         }
         catch (OnnxRuntimeException ex)
         {
-            throw new InferenceException("Помилка під час роботи декодера.", ex);
+            throw new InferenceException("Decoder inference failed.", ex);
         }
     }
 
     /// <summary>
-    /// Додаткові входи об'єднаного декодера: past_key_values.* та use_cache_branch.
-    /// На першому кроці гілка з кешем не виконується, тому past-тензори заповнюються нулями.
+    /// Extra inputs of the merged decoder: past_key_values.* and use_cache_branch.
+    /// On the first step the cache branch is not executed, so the past tensors are filled with zeros.
     /// </summary>
     private IEnumerable<NamedOnnxValue> MergedInputs(bool useCache, DecoderCache? cache)
     {

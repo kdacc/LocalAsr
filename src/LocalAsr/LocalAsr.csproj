@@ -16,7 +16,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>CS1591</WarningsAsErrors>
 
-    <!-- Вбудовані аналізатори якості коду .NET (правила CA) з рекомендованим набором. -->
+    <!-- Built-in .NET code quality analyzers (CA rules) with the recommended rule set. -->
     <AnalysisLevel>latest-recommended</AnalysisLevel>
 
   </PropertyGroup>

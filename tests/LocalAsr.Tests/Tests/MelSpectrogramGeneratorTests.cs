@@ -47,7 +47,7 @@ public class MelSpectrogramGeneratorTests
     public void FilterBank_MatchesHuggingFaceReference()
     {
         var path = TestPaths.TestData("reference_filters.npy");
-        Skip.IfNot(File.Exists(path), "Немає testdata/reference_filters.npy");
+        Skip.IfNot(File.Exists(path), "Missing testdata/reference_filters.npy");
 
         var reference = NpyReader.LoadFloats(path);
         var ours = _generator.GetFilterBankCopy();
@@ -64,7 +64,7 @@ public class MelSpectrogramGeneratorTests
     {
         var audioPath = TestPaths.TestData("reference_audio.npy");
         var melPath = TestPaths.TestData("reference_mel.npy");
-        Skip.IfNot(File.Exists(audioPath) && File.Exists(melPath), "Немає еталонних файлів у testdata");
+        Skip.IfNot(File.Exists(audioPath) && File.Exists(melPath), "Missing reference files in testdata");
 
         var mel = _generator.Generate(NpyReader.LoadFloats(audioPath));
         var reference = NpyReader.LoadFloats(melPath);

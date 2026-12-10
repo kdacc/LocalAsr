@@ -29,7 +29,7 @@ internal sealed class TranscriptionEngine
         var hidden = _session.RunEncoder(mel);
         ct.ThrowIfCancellationRequested();
 
-        // Явно задана мова має пріоритет: автовизначення виконується, лише якщо Language не задано.
+        // An explicitly set language takes priority: auto-detection runs only if Language is not set.
         bool hasLanguage = !string.IsNullOrWhiteSpace(options.Language);
         string language;
         if (hasLanguage)
@@ -37,7 +37,7 @@ internal sealed class TranscriptionEngine
         else if (options.AutoDetectLanguage)
             language = DetectLanguage(hidden);
         else
-            throw new ArgumentException("Мову не задано, а автовизначення вимкнено.", nameof(options));
+            throw new ArgumentException("Language is not set and auto-detection is disabled.", nameof(options));
 
         var prompt = _tokenizer.GetInitialPromptTokens(language, options.ReturnTimestamps);
         var (tokens, probabilities) = GenerateTokens(hidden, prompt, options.MaxTokens, options.ReturnTimestamps, ct);
@@ -159,7 +159,7 @@ internal sealed class TranscriptionEngine
         if (timestampMass > bestText) Fill(logits, 0, tsBegin, NegInf);
     }
 
-    /// <summary>Перетворює токени вікна на сегменти з часом (зсув windowStart у секундах).</summary>
+    /// <summary>Converts window tokens to timed segments (windowStart offset in seconds).</summary>
     public IReadOnlyList<TranscriptionSegment> BuildSegments(WindowResult window, double windowStart,
         double windowDuration, bool timestamps)
     {

@@ -16,9 +16,9 @@ env:
   MODEL_CACHE_KEY: whisper-small-onnx-merged-v3
 
 jobs:
-  # експорт whisper-small у ONNX один раз; модель зберігається в кеші, спільному для всіх ОС.
+  # export whisper-small to ONNX once; the model is stored in a cache shared by all OSes
   model:
-    name: Модель (ONNX)
+    name: Model (ONNX)
     runs-on: ubuntu-24.04
     steps:
       - id: cache
@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Експорт openai/whisper-small
+      - name: Export openai/whisper-small
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           pip install --only-binary :all: "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
@@ -50,9 +50,9 @@ jobs:
           key: ${{ env.MODEL_CACHE_KEY }}
           enableCrossOsArchive: true
 
-  # усі тести (unit + integration з моделлю) і перевірка CLI на ОС із ТЗ.
+  # all tests (unit + integration with the model) and a CLI check on the supported OSes
   test:
-    name: Тести (${{ matrix.os }})
+    name: Tests (${{ matrix.os }})
     needs: model
     strategy:
       fail-fast: false
@@ -75,30 +75,30 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
 
-      - name: Збірка і тести
+      - name: Build and test
         run: |
           dotnet build -c Release
           dotnet test -c Release --no-build --logger "trx;LogFileName=tests.trx" --results-directory TestResults
 
-      - name: Жодного пропущеного тесту
+      - name: No skipped tests
         if: always()
         run: |
           $c = ([xml](Get-Content TestResults/tests.trx)).TestRun.ResultSummary.Counters
-          "| ${{ matrix.os }} | усього $($c.total) | пройдено $($c.passed) | провалено $($c.failed) | пропущено $($c.notExecuted) |" >> $env:GITHUB_STEP_SUMMARY
-          if ([int]$c.notExecuted -gt 0 -or [int]$c.failed -gt 0) { throw "Є пропущені або провалені тести" }
+          "| ${{ matrix.os }} | total $($c.total) | passed $($c.passed) | failed $($c.failed) | skipped $($c.notExecuted) |" >> $env:GITHUB_STEP_SUMMARY
+          if ([int]$c.notExecuted -gt 0 -or [int]$c.failed -gt 0) { throw "There are skipped or failed tests" }
 
-      - name: Перевірка CLI
+      - name: CLI check
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $cli = "src/LocalAsr.Cli/bin/Release/net10.0/LocalAsr.Cli.dll"
           foreach ($file in "sample.wav", "sample.mp3", "sample.flac") {
             $out = dotnet $cli --model models/whisper-small --audio "testdata/$file" | Out-String
             Write-Host $out
-            if ($LASTEXITCODE -ne 0 -or $out -notmatch 'Микита' -or $out -notmatch 'KV-cache: увімкнено') { throw "CLI: $file" }
+            if ($LASTEXITCODE -ne 0 -or $out -notmatch 'Микита' -or $out -notmatch 'KV-cache: enabled') { throw "CLI: $file" }
           }
           $out = dotnet $cli --model models/whisper-small --audio testdata/missing.wav | Out-String
           Write-Host $out
-          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'WhisperFileNotFoundException') { throw "CLI: сценарій помилки" }
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'WhisperFileNotFoundException') { throw "CLI: error scenario" }
           exit 0
 
   sonar:
@@ -126,7 +126,7 @@ jobs:
           enableCrossOsArchive: true
           fail-on-cache-miss: true
 
-      - name: Аналіз
+      - name: Analysis
         run: |
           dotnet tool install --global dotnet-sonarscanner
           dotnet sonarscanner begin /k:"${{ vars.SONAR_PROJECT_KEY || 'kdacc_LocalAsr' }}" \
@@ -141,9 +141,9 @@ jobs:
             --collect "XPlat Code Coverage;Format=opencover"
           dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
-  # вразливі залежності та NuGet-пакет з перевіркою метаданих
+  # vulnerable dependencies and the NuGet package with metadata checks
   pack:
-    name: NuGet-пакет
+    name: NuGet package
     needs: test
     runs-on: ubuntu-24.04
     steps:
@@ -152,13 +152,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Вразливі залежності
+      - name: Vulnerable dependencies
         run: |
           dotnet restore
           dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
-      - name: dotnet pack і перевірка метаданих
+      - name: dotnet pack and metadata check
         run: |
           dotnet pack src/LocalAsr/LocalAsr.csproj -c Release -o artifacts
           pkg=$(ls artifacts/*.nupkg)

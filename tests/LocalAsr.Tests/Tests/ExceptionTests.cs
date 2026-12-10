@@ -17,7 +17,7 @@ public class ExceptionTests
     [Fact]
     public void FileNotFound_ExposesCodeAndPath()
     {
-        var ex = new WhisperFileNotFoundException("Файл не знайдено", "a.wav");
+        var ex = new WhisperFileNotFoundException("File not found", "a.wav");
         Assert.Equal(WhisperErrorCode.FileNotFound, ex.ErrorCode);
         Assert.Equal("a.wav", ex.Path);
     }
@@ -25,8 +25,8 @@ public class ExceptionTests
     [Fact]
     public void InferenceException_KeepsInnerExceptionAndCode()
     {
-        var inner = new InvalidOperationException("збій");
-        var ex = new InferenceException("Помилка інференсу", inner);
+        var inner = new InvalidOperationException("failure");
+        var ex = new InferenceException("Inference error", inner);
         Assert.Equal(WhisperErrorCode.InferenceFailed, ex.ErrorCode);
         Assert.Same(inner, ex.InnerException);
     }

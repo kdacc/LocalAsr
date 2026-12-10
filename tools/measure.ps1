@@ -1,21 +1,21 @@
-﻿# Вимірювання швидкодії та пам'яті. Модель завантажується ОДИН раз на кожну конфігурацію,
-# далі кожен файл транскрибується $Runs разів у тому самому процесі (режим --bench у CLI).
-# Перший прогін вважається холодним (прогрівання JIT і ONNX Runtime), середнє рахується по решті.
+﻿# Speed and memory benchmark. The model is loaded ONCE per configuration,
+# then each file is transcribed $Runs times in the same process (CLI --bench mode).
+# The first run is considered cold (JIT and ONNX Runtime warm-up); the mean is computed over the rest.
 #
-# Запуск:  powershell -ExecutionPolicy Bypass -File .\tools\measure.ps1
+# Usage:  powershell -ExecutionPolicy Bypass -File .\tools\measure.ps1
 #          powershell -ExecutionPolicy Bypass -File .\tools\measure.ps1 -Runs 5 -Models whisper-small
 
 param(
     [string[]] $Models = @("whisper-small", "whisper-medium"),
     [string[]] $Audio  = @("testdata\audio\audio-1.mp3", "testdata\audio\en-audio-4.mp3", "testdata\audio\en-audio-6.mp3"),
     [int]      $Runs   = 3,
-    [switch]   $CompareCache,          # додатково виміряти без KV-cache (для порівняння «до/після»)
+    [switch]   $CompareCache,
     [string]   $Csv    = "testdata\measure.csv"
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $exe = "src\LocalAsr.Cli\bin\Release\net10.0\LocalAsr.Cli.exe"
-if (-not (Test-Path $exe)) { throw "Не знайдено $exe. Спочатку виконайте: dotnet build -c Release" }
+if (-not (Test-Path $exe)) { throw "$exe not found. Run first: dotnet build -c Release" }
 if (Test-Path $Csv) { Remove-Item $Csv }
 
 $cacheModes = if ($CompareCache) { @($true, $false) } else { @($true) }
@@ -28,11 +28,10 @@ foreach ($model in $Models) {
 
         Write-Host "=== $model, KV-cache: $useCache ===" -ForegroundColor Cyan
         & $exe @cliArgs
-        if ($LASTEXITCODE -ne 0) { Write-Warning "Помилка: $model (код $LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Error: $model (exit code $LASTEXITCODE)" }
     }
 }
 
-# Зведена таблиця: середнє по прогонах 2..N (без холодного).
 $rows = Import-Csv $Csv
 $summary = $rows | Group-Object model, kv_cache, audio | ForEach-Object {
     $all  = $_.Group

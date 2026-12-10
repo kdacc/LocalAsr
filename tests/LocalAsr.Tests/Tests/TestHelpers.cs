@@ -18,7 +18,7 @@ internal static class TestPaths
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "LocalAsr.slnx")))
             dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("Не знайдено корінь репозиторію (LocalAsr.slnx).");
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root (LocalAsr.slnx) not found.");
     }
 }
 

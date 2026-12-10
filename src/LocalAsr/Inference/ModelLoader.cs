@@ -14,19 +14,19 @@ internal sealed class ModelLoader : IModelLoader
 
     private readonly bool _useDecoderCache;
 
-    /// <param name="useDecoderCache">Використовувати KV-cache декодера.</param>
+    /// <param name="useDecoderCache">Use the decoder KV-cache.</param>
     public ModelLoader(bool useDecoderCache = true) => _useDecoderCache = useDecoderCache;
 
     public void Validate(string modelDirectory)
     {
         if (!Directory.Exists(modelDirectory))
-            throw new WhisperFileNotFoundException($"Каталог моделі не знайдено: {modelDirectory}", modelDirectory);
+            throw new WhisperFileNotFoundException($"Model directory not found: {modelDirectory}", modelDirectory);
 
         foreach (var file in RequiredFiles)
         {
             var path = Path.Combine(modelDirectory, file);
             if (!File.Exists(path))
-                throw new WhisperFileNotFoundException($"У каталозі моделі відсутній файл {file}.", path);
+                throw new WhisperFileNotFoundException($"The model directory does not contain the file {file}.", path);
         }
     }
 
@@ -54,7 +54,7 @@ internal sealed class ModelLoader : IModelLoader
             {
                 encoder?.Dispose();
                 decoder?.Dispose();
-                throw new InvalidModelException("Не вдалося завантажити ONNX-модель.", ex);
+                throw new InvalidModelException("Failed to load the ONNX model.", ex);
             }
             catch
             {
@@ -66,8 +66,8 @@ internal sealed class ModelLoader : IModelLoader
     }
 
     /// <summary>
-    /// Перевіряє наявність потрібних входів і виходів моделі та повертає
-    /// розмір прихованого стану, кількість кадрів енкодера й розмір словника.
+    /// Checks that the model has the required inputs and outputs and returns
+    /// the hidden state size, the number of encoder frames and the vocabulary size.
     /// </summary>
     private static (int hidden, int frames, int vocab) ReadShapes(InferenceSession encoder,
         InferenceSession decoder)
@@ -82,12 +82,12 @@ internal sealed class ModelLoader : IModelLoader
         var mel = encoder.InputMetadata["input_features"].Dimensions;
         if (mel.Length != 3 || mel[1] != OnnxInferenceSession.MelBins || mel[2] != OnnxInferenceSession.MelFrames)
             throw new InvalidModelException(
-                $"Непідтримувана форма входу енкодера [{string.Join(",", mel)}]; потрібна [-1,{OnnxInferenceSession.MelBins},{OnnxInferenceSession.MelFrames}].");
+                $"Unsupported encoder input shape [{string.Join(",", mel)}]; expected [-1,{OnnxInferenceSession.MelBins},{OnnxInferenceSession.MelFrames}].");
 
         var enc = encoder.OutputMetadata["last_hidden_state"].Dimensions;
         var log = decoder.OutputMetadata["logits"].Dimensions;
         if (enc.Length != 3 || enc[1] <= 0 || enc[2] <= 0 || log.Length != 3 || log[2] <= 0)
-            throw new InvalidModelException("Непідтримувані форми виходів моделі.");
+            throw new InvalidModelException("Unsupported model output shapes.");
 
         return (enc[2], enc[1], log[2]);
     }
@@ -95,6 +95,6 @@ internal sealed class ModelLoader : IModelLoader
     private static void Require(IReadOnlyDictionary<string, NodeMetadata> metadata, string name, string file)
     {
         if (!metadata.ContainsKey(name))
-            throw new InvalidModelException($"У файлі {file} відсутній очікуваний вузол «{name}».");
+            throw new InvalidModelException($"The file {file} does not contain the expected node '{name}'.");
     }
 }

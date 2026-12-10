@@ -6,6 +6,7 @@ using LocalAsr.Exceptions;
 using LocalAsr.Models;
 
 Console.OutputEncoding = Encoding.UTF8;
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 static string? Arg(string[] args, string name)
 {
@@ -41,11 +42,11 @@ var outDir = Arg(args, "--out-dir");
 
 if (modelDir is null || audioPaths.Count == 0)
 {
-    Console.WriteLine("Використання:");
-    Console.WriteLine("  LocalAsr.Cli --model <каталог моделі> --audio <аудіофайл> [--language uk] [--timestamps] [--no-cache]");
-    Console.WriteLine("Режим вимірювання (модель завантажується один раз):");
-    Console.WriteLine("  LocalAsr.Cli --model <каталог> --audio <файл1> [--audio <файл2> ...] --bench <N>");
-    Console.WriteLine("               [--language uk] [--no-cache] [--csv results.csv] [--out-dir <каталог для текстів>]");
+    Console.WriteLine("Usage:");
+    Console.WriteLine("  LocalAsr.Cli --model <model dir> --audio <audio file> [--language uk] [--timestamps] [--no-cache]");
+    Console.WriteLine("Benchmark mode (the model is loaded once):");
+    Console.WriteLine("  LocalAsr.Cli --model <dir> --audio <file1> [--audio <file2> ...] --bench <N>");
+    Console.WriteLine("               [--language uk] [--no-cache] [--csv results.csv] [--out-dir <output dir>]");
     return 1;
 }
 
@@ -53,8 +54,8 @@ int benchRuns = 0;
 if (benchArg is not null && (!int.TryParse(benchArg, out benchRuns) || benchRuns < 1))
 {
     Console.WriteLine("[ERROR] ArgumentException");
-    Console.WriteLine("Значення --bench має бути цілим числом від 1.");
-    Console.WriteLine("Завершення роботи з кодом 1.");
+    Console.WriteLine("The --bench value must be an integer greater than or equal to 1.");
+    Console.WriteLine("Exited with code 1.");
     return 1;
 }
 
@@ -66,11 +67,11 @@ try
     using var transcriber = new OnnxTranscriber(useCache);
     var total = Stopwatch.StartNew();
 
-    Console.Write("> Завантаження моделі... ");
+    Console.Write("> Loading model... ");
     var sw = Stopwatch.StartNew();
     await transcriber.LoadModelAsync(modelDir, cts.Token);
     double loadSeconds = sw.Elapsed.TotalSeconds;
-    Console.WriteLine($"done ({loadSeconds:F1}s) | KV-cache: {(transcriber.UsesDecoderCache ? "увімкнено" : "вимкнено")}");
+    Console.WriteLine($"done ({loadSeconds:F1}s) | KV-cache: {(transcriber.UsesDecoderCache ? "enabled" : "disabled")}");
 
     var options = new TranscriptionOptions
     {
@@ -84,28 +85,28 @@ try
             csvPath, outDir, cts.Token);
 
     var audioPath = audioPaths[0];
-    Console.WriteLine("> Транскрибація...");
+    Console.WriteLine("> Transcribing...");
     var result = await transcriber.TranscribeAsync(audioPath, options, cts.Token);
 
     Console.WriteLine();
     if (timestamps)
     {
-        Console.WriteLine("====== Сегменти ======");
+        Console.WriteLine("====== Segments ======");
         foreach (var s in result.Segments)
         {
             Console.WriteLine($"[{Fmt(s.StartTime)} → {Fmt(s.EndTime)}]");
             Console.WriteLine(s.Text);
             Console.WriteLine();
         }
-        Console.WriteLine($"Сегментів: {result.Segments.Count} | Час виконання: {total.Elapsed.TotalSeconds:F1}s");
+        Console.WriteLine($"Segments: {result.Segments.Count} | Elapsed: {total.Elapsed.TotalSeconds:F1}s");
     }
     else
     {
-        Console.WriteLine("====== Результат ======");
+        Console.WriteLine("====== Result ======");
         Console.WriteLine(result.Text);
         Console.WriteLine();
-        Console.WriteLine("====== Готово ======");
-        Console.WriteLine($"Час виконання: {total.Elapsed.TotalSeconds:F1}s | Мова: {result.Language} | Тривалість запису: {Fmt(result.Duration)}");
+        Console.WriteLine("====== Done ======");
+        Console.WriteLine($"Elapsed: {total.Elapsed.TotalSeconds:F1}s | Language: {result.Language} | Duration: {Fmt(result.Duration)}");
     }
     return 0;
 }
@@ -113,19 +114,19 @@ catch (WhisperException ex)
 {
     Console.WriteLine($"[ERROR] {ex.GetType().Name} (code: {(int)ex.ErrorCode})");
     Console.WriteLine(ex.Message);
-    Console.WriteLine("Завершення роботи з кодом 1.");
+    Console.WriteLine("Exited with code 1.");
     return 1;
 }
 catch (ArgumentException ex)
 {
     Console.WriteLine($"[ERROR] {ex.GetType().Name}");
     Console.WriteLine(ex.Message);
-    Console.WriteLine("Завершення роботи з кодом 1.");
+    Console.WriteLine("Exited with code 1.");
     return 1;
 }
 catch (OperationCanceledException)
 {
-    Console.WriteLine("Операцію скасовано користувачем.");
+    Console.WriteLine("Operation cancelled by user.");
     return 130;
 }
 
@@ -141,7 +142,7 @@ static async Task<int> RunBenchmarkAsync(OnnxTranscriber transcriber, string mod
     if (outDir is not null) Directory.CreateDirectory(outDir);
 
     Console.WriteLine();
-    Console.WriteLine($"{"Аудіо",-24} {"Тривал., с",10} {"Холодний, с",12} {"Середній, с",12} {"RTF",6} {"Пік, МБ",8}");
+    Console.WriteLine($"{"Audio",-24} {"Duration, s",11} {"Cold, s",9} {"Mean, s",9} {"RTF",6} {"Peak, MB",9}");
 
     foreach (var audio in audioPaths)
     {
@@ -165,17 +166,17 @@ static async Task<int> RunBenchmarkAsync(OnnxTranscriber transcriber, string mod
         }
 
         double mean = runs > 1 ? times.Skip(1).Average() : times[0];
-        Console.WriteLine($"{Path.GetFileName(audio),-24} {duration,10:F1} {times[0],12:F1} {mean,12:F1} {mean / duration,6:F2} {PeakMemoryMb(),8}");
+        Console.WriteLine($"{Path.GetFileName(audio),-24} {duration,11:F1} {times[0],9:F1} {mean,9:F1} {mean / duration,6:F2} {PeakMemoryMb(),9}");
     }
 
     Console.WriteLine();
-    Console.WriteLine($"Модель: {model} | KV-cache: {cache} | Завантаження моделі: {loadSeconds:F1}s | Пікова пам'ять процесу: {PeakMemoryMb()} МБ");
+    Console.WriteLine($"Model: {model} | KV-cache: {cache} | Model load: {loadSeconds:F1}s | Peak process memory: {PeakMemoryMb()} MB");
 
     if (csvPath is not null)
     {
         bool append = File.Exists(csvPath);
         await File.AppendAllLinesAsync(csvPath, append ? rows.Skip(1) : rows, ct);
-        Console.WriteLine($"Результати дописано у {csvPath}");
+        Console.WriteLine($"Results appended to {csvPath}");
     }
     return 0;
 }

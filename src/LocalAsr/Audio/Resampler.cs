@@ -1,8 +1,8 @@
 namespace LocalAsr.Audio;
 
 /// <summary>
-/// Ресемплер на основі зваженої sinc-інтерполяції з вікном Кайзера.
-/// Фільтр низьких частот зрізає все вище частоти Найквіста вихідного сигналу; затримки немає.
+/// Resampler based on windowed sinc interpolation with a Kaiser window.
+/// The low-pass filter removes everything above the Nyquist frequency of the output signal; there is no delay.
 /// </summary>
 internal static class Resampler
 {
@@ -12,7 +12,7 @@ internal static class Resampler
     public static float[] Resample(float[] input, int inputRate, int outputRate)
     {
         if (inputRate <= 0 || outputRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(inputRate), "Частота дискретизації має бути додатною.");
+            throw new ArgumentOutOfRangeException(nameof(inputRate), "The sample rate must be positive.");
         if (inputRate == outputRate) return input;
 
         int g = Gcd(inputRate, outputRate);
@@ -23,7 +23,7 @@ internal static class Resampler
         int half = (int)Math.Ceiling(ZeroCrossings / cutoff);
         int taps = 2 * half + 1;
 
-        // Таблиця ваг для кожної фази: d = k - frac, де frac = p / up
+        // Weight table for each phase: d = k - frac, where frac = p / up
         var table = new float[up * taps];
         double i0Beta = BesselI0(KaiserBeta);
         for (int p = 0; p < up; p++)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Розпізнавання всіх записів testdata/audio моделями small і medium для підрахунку WER (tools/wer.py).
-# Аналог run.ps1 для macOS/Linux. Запуск: ./tools/run.sh
+# Transcribes all recordings in testdata/audio with the small and medium models for WER calculation (tools/wer.py).
+# macOS/Linux counterpart of run.ps1. Usage: ./tools/run.sh
 set -eo pipefail
 cd "$(dirname "$0")/.."
 dotnet build -c Release > /dev/null

@@ -4,13 +4,13 @@ root = pathlib.Path("testdata")
 
 def read(p):
     t = p.read_text(encoding="utf-8-sig")
-    t = re.sub(r"=+\s*Результат\s*=+", " ", t)
-    t = re.split(r"=+\s*Готово\s*=+", t)[0]
+    parts = re.split(r"=+\s*\w+\s*=+", t)
+    t = parts[1] if len(parts) > 1 else parts[0]
     t = t.lower().replace("’", "'").replace("ʼ", "'")
     t = re.sub(r"[^\w\s']", " ", t)
     return re.sub(r"\s+", " ", t).strip()
 
-print("| Запис | Мова | Модель | Слів | WER, % | CER, % | Заміни | Пропуски | Вставки |")
+print("| Recording | Language | Model | Words | WER, % | CER, % | Substitutions | Deletions | Insertions |")
 print("|---|---|---|---|---|---|---|---|---|")
 tot = {}
 for ref in sorted((root / "ref").glob("*.txt")):
@@ -27,4 +27,4 @@ for ref in sorted((root / "ref").glob("*.txt")):
 
 print()
 for (lang, model), (n, e) in sorted(tot.items()):
-    print(f"Разом {lang} {model}: {n} слів, WER {e / n * 100:.1f} %")
+    print(f"Total {lang} {model}: {n} words, WER {e / n * 100:.1f} %")

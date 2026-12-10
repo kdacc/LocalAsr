@@ -7,19 +7,19 @@ using LocalAsr.Tokenization;
 namespace LocalAsr;
 
 /// <summary>
-/// Головний клас бібліотеки (фасад): завантажує модель Whisper у форматі ONNX і виконує
-/// локальну транскрибацію аудіофайлів WAV, MP3 та FLAC. Потребує виклику <c>Dispose()</c>
-/// для звільнення ресурсів ONNX Runtime.
+/// Main library class (facade): loads a Whisper model in ONNX format and performs
+/// local transcription of WAV, MP3 and FLAC audio files. Call <c>Dispose()</c>
+/// to release ONNX Runtime resources.
 /// </summary>
 public sealed class OnnxTranscriber : IOnnxTranscriber
 {
     private const int MaxContext = 448;
     private const int MinTailSamples = MelSpectrogramGenerator.SampleRate / 2;
 
-    // Якщо розпізнане мовлення закінчилось раніше кінця вікна щонайменше на стільки секунд,
-    // наступне вікно починається з цього місця, а не через 30 с.
+    // If the recognized speech ends at least this many seconds before the end of the window,
+    // the next window starts at that point instead of 30 s later.
     private const double MinGapSeconds = 1.0;
-    // Захист від надто малих кроків: менший зсув не застосовується.
+    // Protection against too small steps: a smaller shift is not applied.
     private const double MinAdvanceSeconds = 5.0;
 
     private readonly IModelLoader _modelLoader;
@@ -30,22 +30,22 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
     private TranscriptionEngine? _engine;
     private bool _disposed;
 
-    /// <summary>Створює екземпляр зі стандартними реалізаціями внутрішніх модулів.</summary>
+    /// <summary>Creates an instance with the default implementations of the internal modules.</summary>
     public OnnxTranscriber() : this(useDecoderCache: true) { }
 
     /// <summary>
-    /// Створює екземпляр зі стандартними реалізаціями внутрішніх модулів.
+    /// Creates an instance with the default implementations of the internal modules.
     /// </summary>
     /// <param name="useDecoderCache">
-    /// Використовувати KV-cache декодера. Кеш суттєво пришвидшує декодування;
-    /// без нього на кожному кроці декодеру передається вся послідовність токенів.
+    /// Use the decoder KV-cache. The cache significantly speeds up decoding;
+    /// without it the whole token sequence is passed to the decoder at every step.
     /// </param>
     public OnnxTranscriber(bool useDecoderCache)
         : this(new ModelLoader(useDecoderCache), new AudioProcessor(), new BpeTokenizer()) { }
 
     /// <summary>
-    /// Чи використовує завантажена модель KV-cache декодера. Дорівнює <c>false</c>, якщо модель
-    /// не завантажена, кеш вимкнено
+    /// Whether the loaded model uses the decoder KV-cache. <c>false</c> if the model
+    /// is not loaded or the cache is disabled
     /// </summary>
     public bool UsesDecoderCache => _session?.SupportsDecoderCache ?? false;
 
@@ -87,12 +87,12 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
 
         options ??= new TranscriptionOptions();
         if (options.MaxTokens < 1 || options.MaxTokens > MaxContext)
-            throw new ArgumentOutOfRangeException(nameof(options), $"MaxTokens має бути в межах 1..{MaxContext}.");
+            throw new ArgumentOutOfRangeException(nameof(options), $"MaxTokens must be in the range 1..{MaxContext}.");
         if (!options.AutoDetectLanguage && string.IsNullOrWhiteSpace(options.Language))
-            throw new ArgumentException("Мову не задано, а автовизначення вимкнено.", nameof(options));
+            throw new ArgumentException("Language is not set and auto-detection is disabled.", nameof(options));
 
         var engine = _engine ?? throw new InvalidOperationException(
-            "Модель не завантажено. Спочатку викличте LoadModelAsync().");
+            "The model is not loaded. Call LoadModelAsync() first.");
 
         var pcm = await _audioProcessor.LoadAudioAsync(audioFilePath, cancellationToken);
         const double sampleRate = MelSpectrogramGenerator.SampleRate;
@@ -100,9 +100,9 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
         var segments = new List<TranscriptionSegment>();
         string language = options.Language ?? string.Empty;
 
-        // Завжди декодуємо з мітками часу (незалежно від options.ReturnTimestamps): так модель
-        // не пропускає фрагменти довгого мовлення, а остання мітка показує, де закінчилось
-        // розпізнане мовлення вікна.
+        // Always decode with timestamps (regardless of options.ReturnTimestamps): this way the model
+        // does not skip parts of long speech, and the last timestamp shows where the recognized
+        // speech of the window ends.
         var windowOptions = new TranscriptionOptions
         {
             Language = options.Language,
@@ -141,8 +141,8 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
             double windowLength = length / sampleRate;
             var windowSegments = engine.BuildSegments(result, windowStart, windowLength, true);
 
-            // Крок до наступного вікна: за замовчуванням усе вікно (30 с); якщо мовлення
-            // закінчилось раніше — до кінця останнього сегмента, щоб не губити хвіст вікна.
+            // Step to the next window: the whole window (30 s) by default; if the speech
+            // ended earlier, up to the end of the last segment so the tail of the window is not lost.
             int advance = length;
             if (length == MelSpectrogramGenerator.WindowSamples && windowSegments.Count > 0)
             {
@@ -180,8 +180,8 @@ public sealed class OnnxTranscriber : IOnnxTranscriber
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
     /// <summary>
-    /// Звільняє ресурси ONNX Runtime. Повторний виклик безпечний; після нього інші методи
-    /// кидають <see cref="ObjectDisposedException"/>.
+    /// Releases ONNX Runtime resources. Repeated calls are safe; after disposal other methods
+    /// throw <see cref="ObjectDisposedException"/>.
     /// </summary>
     public void Dispose()
     {

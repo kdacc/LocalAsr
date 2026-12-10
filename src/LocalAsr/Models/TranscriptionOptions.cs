@@ -1,30 +1,30 @@
 namespace LocalAsr.Models;
 
-/// <summary>Параметри транскрибації.</summary>
+/// <summary>Transcription options.</summary>
 public sealed class TranscriptionOptions
 {
     /// <summary>
-    /// Код мови за ISO 639-1 (наприклад, <c>"uk"</c>, <c>"en"</c>).
-    /// Якщо задано, автовизначення мови не виконується.
-    /// Обов'язковий, якщо <see cref="AutoDetectLanguage"/> вимкнено.
+    /// ISO 639-1 language code (for example, <c>"uk"</c>, <c>"en"</c>).
+    /// If set, language auto-detection is not performed.
+    /// Required if <see cref="AutoDetectLanguage"/> is disabled.
     /// </summary>
     public string? Language { get; init; }
 
     /// <summary>
-    /// Автоматично визначати мову за першим 30-секундним вікном запису,
-    /// якщо <see cref="Language"/> не задано. За замовчуванням увімкнено.
+    /// Automatically detect the language from the first 30-second window of the recording
+    /// if <see cref="Language"/> is not set. Enabled by default.
     /// </summary>
     public bool AutoDetectLanguage { get; init; } = true;
 
     /// <summary>
-    /// Повертати сегменти з часовими мітками початку й кінця фрази.
-    /// За замовчуванням вимкнено (увесь вміст вікна — один сегмент).
+    /// Return segments with start and end timestamps of phrases.
+    /// Disabled by default (the whole window is one segment).
     /// </summary>
     public bool ReturnTimestamps { get; init; }
 
     /// <summary>
-    /// Максимальна кількість токенів, що генеруються для одного 30-секундного вікна
-    /// (1..448). За замовчуванням 440.
+    /// Maximum number of tokens generated for one 30-second window
+    /// (1..448). Default is 440.
     /// </summary>
     public int MaxTokens { get; init; } = 440;
 }

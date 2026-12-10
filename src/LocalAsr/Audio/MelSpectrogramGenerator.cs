@@ -6,14 +6,14 @@ internal sealed class MelSpectrogramGenerator
     public const int NFft = 400;
     public const int HopLength = 160;
     public const int MelBins = 80;
-    public const int WindowSamples = 480000; // 30 с
+    public const int WindowSamples = 480000; // 30 s
     public const int Frames = 3000;
     private const int FreqBins = NFft / 2 + 1; // 201
 
     private readonly double[] _filters;   // [m * FreqBins + k]
-    private readonly int[] _firstBin;     // перший ненульовий k для смуги m
-    private readonly int[] _lastBin;      // останній ненульовий k для смуги m
-    private readonly double[] _cos;       // [k * NFft + n], вже помножено на вікно Ханна
+    private readonly int[] _firstBin;     // first non-zero k for band m
+    private readonly int[] _lastBin;      // last non-zero k for band m
+    private readonly double[] _cos;       // [k * NFft + n], already multiplied by the Hann window
     private readonly double[] _sin;
 
     public MelSpectrogramGenerator()
@@ -34,7 +34,7 @@ internal sealed class MelSpectrogramGenerator
         _sin = new double[FreqBins * NFft];
         for (int n = 0; n < NFft; n++)
         {
-            double hann = 0.5 - 0.5 * Math.Cos(2 * Math.PI * n / NFft); // періодичне вікно
+            double hann = 0.5 - 0.5 * Math.Cos(2 * Math.PI * n / NFft); // periodic window
             for (int k = 0; k < FreqBins; k++)
             {
                 double angle = 2 * Math.PI * k * n / NFft;
@@ -49,7 +49,7 @@ internal sealed class MelSpectrogramGenerator
     public float[] Generate(ReadOnlySpan<float> window)
     {
         if (window.Length > WindowSamples)
-            throw new ArgumentException($"Вікно не може бути довшим за {WindowSamples} відліків.", nameof(window));
+            throw new ArgumentException($"The window cannot be longer than {WindowSamples} samples.", nameof(window));
 
         var power = ApplyStft(window); // [k * Frames + t]
 
@@ -86,7 +86,7 @@ internal sealed class MelSpectrogramGenerator
         var padded = new double[WindowSamples + NFft];
 
         for (int i = 0; i < window.Length; i++) padded[pad + i] = window[i];
-        // відображення сигналу на краях (reflect, без повтору крайнього відліку)
+        // reflect padding at the edges (without repeating the edge sample)
         for (int j = 0; j < pad; j++)
         {
             padded[j] = padded[pad + (pad - j)];

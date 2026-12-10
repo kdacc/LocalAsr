@@ -15,7 +15,7 @@ internal sealed class AudioProcessor : IAudioProcessor
     public async Task<float[]> LoadAudioAsync(string filePath, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(filePath))
-            throw new WhisperFileNotFoundException($"Аудіофайл не знайдено: {filePath}", filePath);
+            throw new WhisperFileNotFoundException($"Audio file not found: {filePath}", filePath);
 
         return await Task.Run(() => Decode(filePath, cancellationToken), cancellationToken);
     }
@@ -30,11 +30,11 @@ internal sealed class AudioProcessor : IAudioProcessor
                 ".wav" => DecodeWav(path),
                 ".mp3" => DecodeMp3(path, ct),
                ".flac" => DecodeFlac(path, ct),
-                _ => throw new UnsupportedFormatException($"Формат '{extension}' не підтримується. Підтримуються: WAV, MP3, FLAC.")
+                _ => throw new UnsupportedFormatException($"Format '{extension}' is not supported. Supported formats: WAV, MP3, FLAC.")
             };
 
             if (pcm.Length == 0)
-                throw new UnsupportedFormatException("Файл не містить аудіоданих.");
+                throw new UnsupportedFormatException("The file contains no audio data.");
 
             return Normalize(pcm);
         }
@@ -44,7 +44,7 @@ internal sealed class AudioProcessor : IAudioProcessor
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            throw new UnsupportedFormatException($"Не вдалося декодувати файл: {Path.GetFileName(path)}.", ex);
+            throw new UnsupportedFormatException($"Failed to decode the file: {Path.GetFileName(path)}.", ex);
         }
     }
 

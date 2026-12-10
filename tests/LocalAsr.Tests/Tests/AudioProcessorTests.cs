@@ -80,7 +80,7 @@ public class AudioProcessorTests : IDisposable
     {
         var wav = TestPaths.TestData("sample.wav");
         var flac = TestPaths.TestData("sample.flac");
-        Skip.IfNot(File.Exists(wav) && File.Exists(flac), "Немає testdata/sample.wav або sample.flac");
+        Skip.IfNot(File.Exists(wav) && File.Exists(flac), "Missing testdata/sample.wav or sample.flac");
 
         var a = await _processor.LoadAudioAsync(wav);
         var b = await _processor.LoadAudioAsync(flac);
@@ -93,7 +93,7 @@ public class AudioProcessorTests : IDisposable
     public async Task LoadAudio_Mp3_HasExpectedDuration()
     {
         var mp3 = TestPaths.TestData("sample.mp3");
-        Skip.IfNot(File.Exists(mp3), "Немає testdata/sample.mp3");
+        Skip.IfNot(File.Exists(mp3), "Missing testdata/sample.mp3");
 
         var pcm = await _processor.LoadAudioAsync(mp3);
 

@@ -31,7 +31,7 @@ internal sealed class BpeTokenizer : ITokenizer
         var configPath = Path.Combine(modelDirectory, "generation_config.json");
         foreach (var path in new[] { tokenizerPath, configPath })
             if (!File.Exists(path))
-                throw new WhisperFileNotFoundException($"Файл не знайдено: {path}", path);
+                throw new WhisperFileNotFoundException($"File not found: {path}", path);
 
         try
         {
@@ -46,7 +46,7 @@ internal sealed class BpeTokenizer : ITokenizer
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException
                                    or FormatException)
         {
-            throw new InvalidModelException("Файли токенізатора мають неочікуваний формат.", ex);
+            throw new InvalidModelException("Tokenizer files have an unexpected format.", ex);
         }
     }
 
@@ -69,7 +69,7 @@ internal sealed class BpeTokenizer : ITokenizer
             for (int i = 0; i < bytes.Length; i++)
             {
                 if (!byteDecoder.TryGetValue(p.Name[i], out bytes[i]))
-                    throw new InvalidModelException($"Токен містить невідомий символ: «{p.Name}».");
+                    throw new InvalidModelException($"Token contains an unknown character: '{p.Name}'.");
             }
             _tokenBytes[p.Value.GetInt32()] = bytes;
         }
@@ -105,7 +105,7 @@ internal sealed class BpeTokenizer : ITokenizer
             }
         }
         if (_languageTokenIds.Count == 0)
-            throw new InvalidModelException("Модель не містить мовних токенів (потрібна багатомовна модель Whisper).");
+            throw new InvalidModelException("The model has no language tokens (a multilingual Whisper model is required).");
 
         _suppress = ReadIntArray(root, "suppress_tokens");
         _beginSuppress = ReadIntArray(root, "begin_suppress_tokens");
@@ -119,13 +119,13 @@ internal sealed class BpeTokenizer : ITokenizer
     private int Special(string name) =>
         _specialTokenIds.TryGetValue(name, out var id)
             ? id
-            : throw new InvalidModelException($"У токенізаторі відсутній службовий токен {name}.");
+            : throw new InvalidModelException($"The tokenizer is missing the special token {name}.");
 
     public int[] GetInitialPromptTokens(string language, bool returnTimestamps)
     {
         var code = language.Trim().Trim('<', '|', '>').ToLowerInvariant();
         if (!_languageTokenIds.TryGetValue(code, out var languageToken))
-            throw new ArgumentException($"Мова «{language}» не підтримується моделлю.", nameof(language));
+            throw new ArgumentException($"Language '{language}' is not supported by the model.", nameof(language));
 
         var prompt = new List<int> { StartOfTranscriptToken, languageToken, TranscribeToken };
         if (!returnTimestamps) prompt.Add(NoTimestampsToken);
