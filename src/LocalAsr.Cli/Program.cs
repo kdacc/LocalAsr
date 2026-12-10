@@ -25,17 +25,10 @@ static string Fmt(TimeSpan t) => t.ToString(@"hh\:mm\:ss\.ff");
 
 static long PeakMemoryMb()
 {
-    using var process = Process.GetCurrentProcess();
-    long peak = process.PeakWorkingSet64;
-    if (peak > 0) return peak / (1024 * 1024);
-
-    if (getrusage(0, out var usage) == 0)
-        return OperatingSystem.IsMacOS() ? usage.MaxRss / (1024 * 1024) : usage.MaxRss / 1024;
-    return 0;
+    using var process = System.Diagnostics.Process.GetCurrentProcess();
+    return process.PeakWorkingSet64 / (1024 * 1024);
 }
 
-[System.Runtime.InteropServices.DllImport("libc")]
-static extern int getrusage(int who, out RUsage usage);
 
 var modelDir = Arg(args, "--model");
 var audioPaths = Args(args, "--audio");
@@ -185,13 +178,4 @@ static async Task<int> RunBenchmarkAsync(OnnxTranscriber transcriber, string mod
         Console.WriteLine($"Результати дописано у {csvPath}");
     }
     return 0;
-}
-
-[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-struct RUsage
-{
-    public long UtimeSec, UtimeUsec, StimeSec, StimeUsec; 
-    public long MaxRss;                                   
-    public long IxRss, IdRss, IsRss, MinFlt, MajFlt, NSwap, InBlock, OuBlock,
-        MsgSnd, MsgRcv, NSignals, NVcsw, NIvcsw;
 }

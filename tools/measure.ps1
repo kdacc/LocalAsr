@@ -7,7 +7,7 @@
 
 param(
     [string[]] $Models = @("whisper-small", "whisper-medium"),
-    [string[]] $Audio  = @("testdata\audio\audio-1.mp3", "testdata\audio\audio-4.mp3", "testdata\audio\long-audio.mp3"),
+    [string[]] $Audio  = @("testdata\audio\audio-1.mp3", "testdata\audio\en-audio-4.mp3", "testdata\audio\en-audio-6.mp3"),
     [int]      $Runs   = 3,
     [switch]   $CompareCache,          # додатково виміряти без KV-cache (для порівняння «до/після»)
     [string]   $Csv    = "testdata\measure.csv"
