@@ -47,7 +47,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: models/whisper-small
-          key: ${{ env.MODEL_CACHE_KEY }}-
+          key: ${{ env.MODEL_CACHE_KEY }}
           enableCrossOsArchive: true
 
   # усі тести (unit + integration з моделлю) і перевірка CLI на ОС із ТЗ.

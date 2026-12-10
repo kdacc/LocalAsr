@@ -53,15 +53,6 @@ public class ModelLoaderTests : IDisposable
     }
 
     [Fact]
-    public void Validate_LegacyDecoder_DoesNotThrow()
-    {
-        CreateEmptyFiles(CommonFiles);
-        CreateEmptyFiles("decoder_model.onnx");
-
-        _loader.Validate(_dir);
-    }
-
-    [Fact]
     public async Task Load_CorruptedModel_ThrowsInvalidModel()
     {
         CreateEmptyFiles(CommonFiles);

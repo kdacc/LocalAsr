@@ -100,7 +100,6 @@ public class IntegrationTests
     public void Session_MergedDecoder_SupportsCache()
     {
         Skip.IfNot(_fixture.Available, $"Модель не знайдено: {TestPaths.ModelDirectory}");
-        Skip.IfNot(_fixture.IsMerged, "У каталозі моделі немає decoder_model_merged.onnx");
 
         Assert.True(_fixture.Session!.SupportsDecoderCache);
     }

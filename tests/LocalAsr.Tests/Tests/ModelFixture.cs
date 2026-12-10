@@ -14,15 +14,12 @@ public sealed class ModelFixture : IAsyncLifetime
     internal TranscriptionEngine? Engine { get; private set; }
     internal AudioProcessor Audio { get; } = new();
 
-    /// <summary>Чи містить каталог моделі об'єднаний декодер (decoder_model_merged.onnx).</summary>
-    public bool IsMerged { get; private set; }
 
     public async Task InitializeAsync()
     {
         var dir = TestPaths.ModelDirectory;
-        IsMerged = File.Exists(Path.Combine(dir, "decoder_model_merged.onnx"));
         Available = File.Exists(Path.Combine(dir, "encoder_model.onnx")) &&
-                    (IsMerged || File.Exists(Path.Combine(dir, "decoder_model.onnx")));
+                    File.Exists(Path.Combine(dir, "decoder_model_merged.onnx"));
         if (!Available) return;
 
         Transcriber = new OnnxTranscriber();

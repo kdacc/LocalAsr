@@ -29,17 +29,10 @@ internal sealed class OnnxInferenceSession : IDisposable
 
     private readonly InferenceSession _encoder;
     private readonly InferenceSession _decoder;
-    private readonly InferenceSession? _decoderWithPast;
+    private readonly string[] _decoderCacheOutputs;
+    private readonly string[] _pastInputs;
+    private readonly string[] _withPastOutputs;
 
-    // Виходи, які запитуються на першому кроці з кешем: logits + усі present.*.
-    private readonly string[] _decoderCacheOutputs = Array.Empty<string>();
-    // Входи past_key_values.* та виходи наступних кроків з кешем.
-    private readonly string[] _pastInputs = Array.Empty<string>();
-    private readonly string[] _withPastOutputs = Array.Empty<string>();
-    private readonly bool _withPastNeedsHidden;
-
-    // Об'єднаний декодер (decoder_model_merged.onnx): одна сесія для обох режимів.
-    private readonly bool _merged;
     private readonly bool _useCache;
     private readonly Dictionary<string, int[]> _dummyPastShapes = new(StringComparer.Ordinal);
 
@@ -49,88 +42,40 @@ internal sealed class OnnxInferenceSession : IDisposable
     public int EncoderFrames { get; }
     public int VocabSize { get; }
 
-    /// <summary>
-    /// Чи використовується KV-cache декодера: об'єднаний декодер з увімкненим кешем
-    /// або старий формат із сумісним decoder_with_past_model.onnx.
-    /// </summary>
-    public bool SupportsDecoderCache => _merged ? _useCache : _decoderWithPast is not null;
+    /// <summary>Чи використовується KV-cache декодера.</summary>
+    public bool SupportsDecoderCache => _useCache;
 
+    /// <summary>
+    /// Створює сесію з енкодера та об'єднаного декодера (decoder_model_merged.onnx):
+    /// одна сесія декодера виконує і перший крок, і кроки з KV-cache; гілку вибирає вхід use_cache_branch.
+    /// </summary>
     internal OnnxInferenceSession(InferenceSession encoder, InferenceSession decoder,
-        int hiddenSize, int encoderFrames, int vocabSize, InferenceSession? decoderWithPast = null,
-        bool merged = false, bool useCache = false)
+        int hiddenSize, int encoderFrames, int vocabSize, bool useCache)
     {
         _encoder = encoder;
         _decoder = decoder;
         HiddenSize = hiddenSize;
         EncoderFrames = encoderFrames;
         VocabSize = vocabSize;
+        _useCache = useCache;
 
-        if (merged)
+        _pastInputs = decoder.InputMetadata.Keys
+            .Where(n => n.StartsWith(PastPrefix, StringComparison.Ordinal)).ToArray();
+        foreach (var name in _pastInputs)
         {
-            _merged = true;
-            _useCache = useCache;
-            _pastInputs = decoder.InputMetadata.Keys
-                .Where(n => n.StartsWith(PastPrefix, StringComparison.Ordinal)).ToArray();
-            foreach (var name in _pastInputs)
-            {
-                var d = decoder.InputMetadata[name].Dimensions; 
-                if (d.Length != 4 || d[1] <= 0 || d[3] <= 0)
-                    throw new InvalidModelException($"Непідтримувана форма входу {name}.");
-                _dummyPastShapes[name] = new[] { 1, d[1], 1, d[3] };
-            }
-            _decoderCacheOutputs = decoder.OutputMetadata.Keys
-                .Where(n => n == "logits" || n.StartsWith(PresentPrefix, StringComparison.Ordinal)).ToArray();
-
-            _withPastOutputs = decoder.OutputMetadata.Keys
-                .Where(n => n == "logits" || (n.StartsWith(PresentPrefix, StringComparison.Ordinal)
-                                              && !n.Contains(".encoder.", StringComparison.Ordinal)))
-                .ToArray();
-            _withPastNeedsHidden = true;
-        }
-        else if (decoderWithPast is not null)
-        {
-            _decoderWithPast = decoderWithPast;
-            _decoderCacheOutputs = decoder.OutputMetadata.Keys
-                .Where(n => n == "logits" || n.StartsWith(PresentPrefix, StringComparison.Ordinal)).ToArray();
-            _pastInputs = decoderWithPast.InputMetadata.Keys
-                .Where(n => n.StartsWith(PastPrefix, StringComparison.Ordinal)).ToArray();
-            _withPastOutputs = decoderWithPast.OutputMetadata.Keys
-                .Where(n => n == "logits" || (n.StartsWith(PresentPrefix, StringComparison.Ordinal)
-                                              && !n.Contains(".encoder.", StringComparison.Ordinal)))
-                .ToArray();
-            _withPastNeedsHidden = decoderWithPast.InputMetadata.ContainsKey("encoder_hidden_states");
-        }
-    }
-
-    /// <summary>
-    /// Перевіряє, що decoder_with_past_model.onnx можна використати разом із decoder_model.onnx:
-    /// кожному входу past_key_values.X відповідає вихід present.X першого декодера,
-    /// а інших невідомих входів немає.
-    /// </summary>
-    internal static bool IsCacheCompatible(InferenceSession decoder, InferenceSession decoderWithPast)
-    {
-        var inputs = decoderWithPast.InputMetadata.Keys.ToList();
-        var outputs = decoderWithPast.OutputMetadata.Keys.ToHashSet(StringComparer.Ordinal);
-        var presents = decoder.OutputMetadata.Keys
-            .Where(n => n.StartsWith(PresentPrefix, StringComparison.Ordinal))
-            .ToHashSet(StringComparer.Ordinal);
-
-        if (!inputs.Contains("input_ids") || !outputs.Contains("logits")) return false;
-
-        var past = inputs.Where(n => n.StartsWith(PastPrefix, StringComparison.Ordinal)).ToList();
-        if (past.Count == 0) return false;
-
-        foreach (var name in inputs)
-        {
-            if (name is "input_ids" or "encoder_hidden_states") continue;
-            if (!name.StartsWith(PastPrefix, StringComparison.Ordinal)) return false;
-            if (!presents.Contains(PresentPrefix + name[PastPrefix.Length..])) return false;
+            // Форма past-тензора: [batch, heads, sequence, head_size].
+            var d = decoder.InputMetadata[name].Dimensions;
+            if (d.Length != 4 || d[1] <= 0 || d[3] <= 0)
+                throw new InvalidModelException($"Непідтримувана форма входу {name}.");
+            _dummyPastShapes[name] = new[] { 1, d[1], 1, d[3] };
         }
 
-        foreach (var name in outputs.Where(n => n.StartsWith(PresentPrefix, StringComparison.Ordinal)))
-            if (!past.Contains(PastPrefix + name[PresentPrefix.Length..])) return false;
-
-        return true;
+        _decoderCacheOutputs = decoder.OutputMetadata.Keys
+            .Where(n => n == "logits" || n.StartsWith(PresentPrefix, StringComparison.Ordinal)).ToArray();
+        _withPastOutputs = decoder.OutputMetadata.Keys
+            .Where(n => n == "logits" || (n.StartsWith(PresentPrefix, StringComparison.Ordinal)
+                                          && !n.Contains(".encoder.", StringComparison.Ordinal)))
+            .ToArray();
     }
 
     public float[] RunEncoder(float[] mel)
@@ -166,7 +111,7 @@ internal sealed class OnnxInferenceSession : IDisposable
         try
         {
             var inputs = new List<NamedOnnxValue> { InputIds(tokens), Hidden(encoderHiddenStates) };
-            if (_merged) inputs.AddRange(MergedInputs(false, null));
+            inputs.AddRange(MergedInputs(false, null));
             using var results = _decoder.Run(inputs, LogitsOutput);
             return LastLogits(results[0].AsTensor<float>(), tokens.Count);
         }
@@ -180,8 +125,7 @@ internal sealed class OnnxInferenceSession : IDisposable
     /// Запуск декодера з KV-cache. Якщо кеш порожній, на вхід подається весь початковий промпт,
     /// і декодер заповнює кеш.
     /// Інакше подається лише останній токен, і декодер дописує в кеш один крок.
-    /// Для об'єднаного декодера обидва режими виконує одна сесія (вхід use_cache_branch),
-    /// для старого формату – decoder_model.onnx і decoder_with_past_model.onnx.
+    /// Обидва режими виконує одна сесія декодера, режим задає вхід use_cache_branch.
     /// Повертає логіти останньої позиції.
     /// </summary>
     public float[] RunDecoderCached(IReadOnlyList<int> tokens, float[] encoderHiddenStates, DecoderCache cache)
@@ -195,46 +139,28 @@ internal sealed class OnnxInferenceSession : IDisposable
 
         try
         {
-            IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results;
-            if (cache.IsEmpty)
-            {
-                var inputs = new List<NamedOnnxValue> { InputIds(tokens), Hidden(encoderHiddenStates) };
-                if (_merged) inputs.AddRange(MergedInputs(false, null));
-                results = _decoder.Run(inputs, _decoderCacheOutputs);
-            }
-            else if (_merged)
-            {
-                var inputs = new List<NamedOnnxValue> { InputIds(tokens), Hidden(encoderHiddenStates) };
-                inputs.AddRange(MergedInputs(true, cache));
-                results = _decoder.Run(inputs, _withPastOutputs);
-            }
-            else
-            {
-                var inputs = new List<NamedOnnxValue>(_pastInputs.Length + 2) { InputIds(tokens) };
-                if (_withPastNeedsHidden) inputs.Add(Hidden(encoderHiddenStates));
-                foreach (var name in _pastInputs)
-                    inputs.Add(NamedOnnxValue.CreateFromTensor(name, cache.Values[name]));
-                results = _decoderWithPast!.Run(inputs, _withPastOutputs);
-            }
+            // Перший крок: увесь промпт і порожній кеш; наступні: лише останній токен і накопичений кеш.
+            bool useCache = !cache.IsEmpty;
+            var inputs = new List<NamedOnnxValue> { InputIds(tokens), Hidden(encoderHiddenStates) };
+            inputs.AddRange(MergedInputs(useCache, cache));
+            using var results = _decoder.Run(inputs, useCache ? _withPastOutputs : _decoderCacheOutputs);
 
-            using (results)
+            float[]? logits = null;
+            foreach (var value in results)
             {
-                float[]? logits = null;
-                foreach (var value in results)
+                if (value.Name == "logits")
                 {
-                    if (value.Name == "logits")
-                    {
-                        logits = LastLogits(value.AsTensor<float>(), tokens.Count);
-                    }
-                    else if (value.Name.StartsWith(PresentPrefix, StringComparison.Ordinal))
-                    {
-                        var tensor = value.AsTensor<float>();
-                        cache.Values[PastPrefix + value.Name[PresentPrefix.Length..]] =
-                            new DenseTensor<float>(tensor.ToArray(), tensor.Dimensions);
-                    }
+                    logits = LastLogits(value.AsTensor<float>(), tokens.Count);
                 }
-                return logits ?? throw new InferenceException("Декодер не повернув logits.");
+                else if (value.Name.StartsWith(PresentPrefix, StringComparison.Ordinal))
+                {
+                    // present.X стає входом past_key_values.X на наступному кроці.
+                    var tensor = value.AsTensor<float>();
+                    cache.Values[PastPrefix + value.Name[PresentPrefix.Length..]] =
+                        new DenseTensor<float>(tensor.ToArray(), tensor.Dimensions);
+                }
             }
+            return logits ?? throw new InferenceException("Декодер не повернув logits.");
         }
         catch (OnnxRuntimeException ex)
         {
@@ -297,6 +223,5 @@ internal sealed class OnnxInferenceSession : IDisposable
         _disposed = true;
         _encoder.Dispose();
         _decoder.Dispose();
-        _decoderWithPast?.Dispose();
     }
 }

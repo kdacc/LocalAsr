@@ -7,19 +7,14 @@ namespace LocalAsr.Inference;
 internal sealed class ModelLoader : IModelLoader
 {
     private const string EncoderFile = "encoder_model.onnx";
-    private const string DecoderFile = "decoder_model.onnx";
-    private const string DecoderWithPastFile = "decoder_with_past_model.onnx";
-    private const string MergedDecoderFile = "decoder_model_merged.onnx";
+    private const string DecoderFile = "decoder_model_merged.onnx";
 
     private static readonly string[] RequiredFiles =
-        { EncoderFile, "tokenizer.json", "generation_config.json" };
+        { EncoderFile, DecoderFile, "tokenizer.json", "generation_config.json" };
 
     private readonly bool _useDecoderCache;
 
-    /// <param name="useDecoderCache">
-    /// Використовувати KV-cache декодера. Для об'єднаного декодера (decoder_model_merged.onnx)
-    /// кеш доступний завжди; для старого формату потрібен файл decoder_with_past_model.onnx.
-    /// </param>
+    /// <param name="useDecoderCache">Використовувати KV-cache декодера.</param>
     public ModelLoader(bool useDecoderCache = true) => _useDecoderCache = useDecoderCache;
 
     public void Validate(string modelDirectory)
@@ -33,12 +28,6 @@ internal sealed class ModelLoader : IModelLoader
             if (!File.Exists(path))
                 throw new WhisperFileNotFoundException($"У каталозі моделі відсутній файл {file}.", path);
         }
-
-        if (!File.Exists(Path.Combine(modelDirectory, MergedDecoderFile)) &&
-            !File.Exists(Path.Combine(modelDirectory, DecoderFile)))
-            throw new WhisperFileNotFoundException(
-                $"У каталозі моделі відсутній файл {MergedDecoderFile} або {DecoderFile}.",
-                Path.Combine(modelDirectory, MergedDecoderFile));
     }
 
     public async Task<OnnxInferenceSession> LoadAsync(string modelDirectory,
@@ -51,65 +40,44 @@ internal sealed class ModelLoader : IModelLoader
         {
             InferenceSession? encoder = null;
             InferenceSession? decoder = null;
-            InferenceSession? decoderWithPast = null;
             try
             {
                 using var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
 
-                var mergedPath = Path.Combine(modelDirectory, MergedDecoderFile);
-                bool merged = File.Exists(mergedPath);
-                string decoderFile = merged ? MergedDecoderFile : DecoderFile;
-
                 encoder = new InferenceSession(Path.Combine(modelDirectory, EncoderFile), options);
-                decoder = new InferenceSession(Path.Combine(modelDirectory, decoderFile), options);
+                decoder = new InferenceSession(Path.Combine(modelDirectory, DecoderFile), options);
 
-                var (hidden, frames, vocab) = ReadShapes(encoder, decoder, decoderFile);
-
-                if (merged)
-                {
-                    Require(decoder.InputMetadata, "use_cache_branch", MergedDecoderFile);
-                    return new OnnxInferenceSession(encoder, decoder, hidden, frames, vocab,
-                        merged: true, useCache: _useDecoderCache);
-                }
-
-                var withPastPath = Path.Combine(modelDirectory, DecoderWithPastFile);
-                if (_useDecoderCache && File.Exists(withPastPath))
-                {
-                    decoderWithPast = new InferenceSession(withPastPath, options);
-                    if (!OnnxInferenceSession.IsCacheCompatible(decoder, decoderWithPast))
-                    {
-                        decoderWithPast.Dispose();
-                        decoderWithPast = null;
-                    }
-                }
-
-                return new OnnxInferenceSession(encoder, decoder, hidden, frames, vocab, decoderWithPast);
+                var (hidden, frames, vocab) = ReadShapes(encoder, decoder);
+                return new OnnxInferenceSession(encoder, decoder, hidden, frames, vocab, _useDecoderCache);
             }
             catch (OnnxRuntimeException ex)
             {
                 encoder?.Dispose();
                 decoder?.Dispose();
-                decoderWithPast?.Dispose();
                 throw new InvalidModelException("Не вдалося завантажити ONNX-модель.", ex);
             }
             catch
             {
                 encoder?.Dispose();
                 decoder?.Dispose();
-                decoderWithPast?.Dispose();
                 throw;
             }
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Перевіряє наявність потрібних входів і виходів моделі та повертає
+    /// розмір прихованого стану, кількість кадрів енкодера й розмір словника.
+    /// </summary>
     private static (int hidden, int frames, int vocab) ReadShapes(InferenceSession encoder,
-        InferenceSession decoder, string decoderFile)
+        InferenceSession decoder)
     {
         Require(encoder.InputMetadata, "input_features", EncoderFile);
         Require(encoder.OutputMetadata, "last_hidden_state", EncoderFile);
-        Require(decoder.InputMetadata, "input_ids", decoderFile);
-        Require(decoder.InputMetadata, "encoder_hidden_states", decoderFile);
-        Require(decoder.OutputMetadata, "logits", decoderFile);
+        Require(decoder.InputMetadata, "input_ids", DecoderFile);
+        Require(decoder.InputMetadata, "encoder_hidden_states", DecoderFile);
+        Require(decoder.InputMetadata, "use_cache_branch", DecoderFile);
+        Require(decoder.OutputMetadata, "logits", DecoderFile);
 
         var mel = encoder.InputMetadata["input_features"].Dimensions;
         if (mel.Length != 3 || mel[1] != OnnxInferenceSession.MelBins || mel[2] != OnnxInferenceSession.MelFrames)
