@@ -157,6 +157,8 @@ public class IntegrationTests
 
         using var plain = await new ModelLoader(useDecoderCache: false).LoadAsync(TestPaths.ModelDirectory);
         Assert.False(plain.SupportsDecoderCache);
+        Assert.Throws<InvalidOperationException>(
+            () => plain.RunDecoderCached(new[] { 1 }, new float[1], new DecoderCache()));
         var plainEngine = new TranscriptionEngine(plain, _fixture.Tokenizer!);
 
         var pcm = await _fixture.Audio.LoadAudioAsync(path);
@@ -173,6 +175,28 @@ public class IntegrationTests
 
             Assert.Equal(full.Tokens, cached.Tokens);
         }
+    }
+
+    [SkippableFact]
+    public void Session_InvalidArguments_Throw()
+    {
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
+        var session = _fixture.Session!;
+
+        Assert.Throws<ArgumentException>(() => session.RunEncoder(new float[10]));
+        Assert.Throws<ArgumentException>(() => session.RunDecoder(Array.Empty<int>(), new float[1]));
+        Assert.Throws<ArgumentException>(
+            () => session.RunDecoderCached(Array.Empty<int>(), new float[1], new DecoderCache()));
+    }
+
+    [SkippableFact]
+    public async Task Engine_NoLanguageAndNoAutoDetect_Throws()
+    {
+        Skip.IfNot(_fixture.Available, $"Model not found: {TestPaths.ModelDirectory}");
+        var mel = new float[OnnxInferenceSession.MelBins * OnnxInferenceSession.MelFrames];
+        var options = new TranscriptionOptions { AutoDetectLanguage = false, Language = null };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _fixture.Engine!.RunInferenceAsync(mel, options));
     }
 
     [SkippableFact]

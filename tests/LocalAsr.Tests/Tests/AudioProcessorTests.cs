@@ -33,6 +33,23 @@ public class AudioProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAudio_EmptyWav_ThrowsUnsupportedFormat()
+    {
+        var path = Path.Combine(_dir, "empty.wav");
+        WavWriter.Write(path, Array.Empty<short>(), 16000);
+        await Assert.ThrowsAsync<UnsupportedFormatException>(() => _processor.LoadAudioAsync(path));
+    }
+
+    [Fact]
+    public async Task LoadAudio_CorruptedWav_ThrowsUnsupportedFormat()
+    {
+        var path = Path.Combine(_dir, "corrupted.wav");
+        await File.WriteAllBytesAsync(path, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+        var ex = await Assert.ThrowsAsync<UnsupportedFormatException>(() => _processor.LoadAudioAsync(path));
+        Assert.NotNull(ex.InnerException);
+    }
+
+    [Fact]
     public async Task LoadAudio_Wav16kHz_ReturnsNormalizedSamples()
     {
         var path = Path.Combine(_dir, "ramp.wav");

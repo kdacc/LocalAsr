@@ -12,6 +12,12 @@ public class ResamplerTests
         Math.Sqrt(samples.Skip(from).Take(to - from).Select(x => (double)x * x).Average());
 
     [Fact]
+    public void NonPositiveRate_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Resampler.Resample(new float[1], 0, 16000));
+    }
+
+    [Fact]
     public void SameRate_ReturnsInput()
     {
         var input = Sine(440, 16000, 0.1);
