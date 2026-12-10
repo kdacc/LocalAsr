@@ -12,6 +12,7 @@ public class IntegrationTests
     private static readonly int[] ReferenceTokens =
         { 18977, 2739, 10450, 1827, 740, 5693, 10793, 919, 2344, 32738, 1827, 7853, 3323, 3493, 3605, 30816, 13, 9456, 1635, 50161, 1285, 8008, 1635, 50161, 13, 3422, 16651, 2833, 4203, 9718, 2342, 1784, 5435, 44123, 18425, 16651, 12857, 11, 46647, 5435, 44123, 713, 461, 5150, 11, 4396, 17560, 1675, 13 };
 
+    private static readonly int[] SingleToken = { 1 };
     private readonly ModelFixture _fixture;
 
     public IntegrationTests(ModelFixture fixture) => _fixture = fixture;
@@ -158,7 +159,7 @@ public class IntegrationTests
         using var plain = await new ModelLoader(useDecoderCache: false).LoadAsync(TestPaths.ModelDirectory);
         Assert.False(plain.SupportsDecoderCache);
         Assert.Throws<InvalidOperationException>(
-            () => plain.RunDecoderCached(new[] { 1 }, new float[1], new DecoderCache()));
+                () => plain.RunDecoderCached(SingleToken, new float[1], new DecoderCache()));
         var plainEngine = new TranscriptionEngine(plain, _fixture.Tokenizer!);
 
         var pcm = await _fixture.Audio.LoadAudioAsync(path);
