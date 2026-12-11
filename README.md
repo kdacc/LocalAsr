@@ -11,9 +11,17 @@ Audio is processed locally with ONNX Runtime; no cloud service or Python runtime
 
 ## Installation
 
+Download `LocalAsr.1.0.0.nupkg` from the [Releases](https://github.com/kdacc/LocalAsr/releases) page
+into a local folder (for example, `packages`) and add it to your project:
+
+```bash
+dotnet add package LocalAsr --source ./packages
+```
+
+Alternatively, build the package from source:
+
 ```bash
 dotnet pack src/LocalAsr/LocalAsr.csproj -c Release -o ./packages
-dotnet add package LocalAsr --source ./packages
 ```
 
 ## Model
